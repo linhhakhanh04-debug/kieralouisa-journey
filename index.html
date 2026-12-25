@@ -235,6 +235,8 @@ main:has(.layout[data-view="home"]){max-width:1360px;width:100%}
 .dashboard .schedule-row{display:grid;grid-template-columns:51px minmax(0,1fr);gap:6px;align-items:center;border:1px solid transparent;border-radius:8px;padding:4px}
 .dashboard .schedule-day{font:600 .75rem/1.35 system-ui,sans-serif;color:var(--accent);text-align:center}
 .dashboard .schedule-day small{display:block;font-size:.62rem;font-weight:600}
+.dashboard .schedule-day small[hidden]{display:none!important}
+#mini #addNote input{min-width:0;width:100%;max-width:100%;box-sizing:border-box}
 .dashboard .schedule-row.is-today{background:var(--shade);border-color:var(--stroke)}
 .dashboard .schedule-row textarea{min-height:35px;padding:6px 8px;font-size:.8rem;line-height:1.4;resize:vertical}
 .dashboard .countdown-list{display:grid;gap:9px;margin:0 0 12px}
