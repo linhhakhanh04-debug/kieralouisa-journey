@@ -3,7 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Kieralouisa journey</title>
+<title>Kieralouisa Journey</title>
+<link rel="icon" type="image/png" href="kiera-logo.png">
+<link rel="apple-touch-icon" href="kiera-logo.png">
+<meta name="description" content="Kieralouisa Journey — English learning links, teaching aids, and courses.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kieralouisa Journey">
+<meta property="og:description" content="A little pink corner for English learning, teaching aids, and courses.">
+<meta property="og:url" content="https://linhhakhanh04-debug.github.io/kieralouisa-journey/">
+<meta property="og:image" content="https://linhhakhanh04-debug.github.io/kieralouisa-journey/kiera-logo.png">
+<meta property="og:image:width" content="1752">
+<meta property="og:image:height" content="897">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="A pastel pink hub of English-learning links for students, with games, revision, exam practice, resources, classroom tools, a search box and a reminder calendar.">
 <link href="https://fonts.googleapis.com/css2?family=Charm:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -89,6 +100,8 @@ header{width:auto;margin:0 0 12px;height:300px;border:3px solid var(--line);bord
 .apps a{width:68px;text-decoration:none;color:inherit}.apps span{display:grid;place-items:center;width:52px;height:52px;margin:auto;border-radius:50%;background:var(--bg);border:2px solid var(--line);font-size:1.5rem}
 .apps span{overflow:hidden}.apps span img{width:100%;height:100%;object-fit:cover}
 .more>summary{font-weight:700;background:var(--bg);border:2px solid var(--line);border-radius:8px}
+.home .brand-wordmark{margin:0 auto 16px;line-height:1}
+.home .brand-wordmark img{display:block;width:min(230px,82%);height:auto;margin:0 auto}
 </style>
 </head>
 <body>
@@ -275,7 +288,8 @@ form.onsubmit=e=>{e.preventDefault();if(q.value.trim())window.open("https://www.
 const apps=el("div");apps.className="apps";
 for(const[icon,name,url]of[["i-pinterest.jpg","Pinterest","https://www.pinterest.com/"],["i-youtube.jpg","YouTube","https://www.youtube.com/"],["i-docs.jpg","Docs","https://docs.google.com/document/"],["i-sheets.jpg","Sheets","https://docs.google.com/spreadsheets/"],["i-drive.jpg","Drive","https://drive.google.com/"],["i-meet.jpg","Meet","https://meet.google.com/"],["i-gmail.jpg","Gmail","https://mail.google.com/"],["i-facebook.jpg","Facebook","https://www.facebook.com/"],["i-insta.jpg","Instagram","https://www.instagram.com/"],["i-threads.jpg","Threads","https://www.threads.com/"],["i-canva.jpg","Canva","https://www.canva.com/"],["i-tiktok.jpg","TikTok","https://www.tiktok.com/"]]){
 const a=el("a");a.href=url;a.target="_blank";a.rel="noopener";a.title=name;const pic=el("span",icon);if(icon.endsWith(".jpg")){const i=el("img");i.src=icon;i.alt="";pic.replaceChildren(i)}a.append(pic,el("small",name));apps.append(a)}
-home.append(me,el("h2","Kieralouisa"),form,apps);mid.append(home);
+const brand=el("h2");brand.className="brand-wordmark";const brandLogo=el("img");brandLogo.src="kiera-logo.png";brandLogo.alt="Kiera";brand.append(brandLogo);
+home.append(me,brand,form,apps);mid.append(home);
 const subs=el("div");subs.className="subs";
 const items=[["home","🏠 Home"],["aids","🧸 Teaching Aids"],["courses","📚 Courses"]].map(([v,t])=>{const b=el("button",t,()=>go(v));b.dataset.v=v;return b});
 for(const n of Object.keys(state.links))subs.append(el("button",n,()=>{find.value="";show();[...list.querySelectorAll("h2")].find(h=>h.textContent===n)?.scrollIntoView({behavior:"smooth"})}));
