@@ -112,6 +112,44 @@ header{width:auto;margin:0 0 12px;height:300px;border:3px solid var(--line);bord
 .more>summary{font-weight:700;background:var(--bg);border:2px solid var(--line);border-radius:8px}
 .home .brand-wordmark{margin:0 auto 16px;line-height:1}
 .home .brand-wordmark img{display:block;width:min(230px,82%);height:auto;margin:0 auto}
+
+/* More room for the course timeline, without changing the Home page. */
+main:has(.layout[data-view="courses"]){max-width:1680px;width:100%}
+.layout[data-view="courses"]{grid-template-columns:150px minmax(0,1fr) 220px;gap:12px}
+.layout[data-view="courses"] .mid{min-width:0}
+.layout[data-view="courses"] #courses{container-type:inline-size;width:100%;min-width:0;margin:0;border:0;padding:4px}
+#courses .timeline-scroll{overflow:visible;width:100%;min-width:0}
+#courses .timeline-table{width:100%;table-layout:fixed;font-size:clamp(.80rem,1.05vw,.95rem);border-collapse:collapse}
+#courses .timeline-table th,#courses .timeline-table td{white-space:normal;overflow-wrap:anywhere;vertical-align:middle;padding:6px 5px}
+#courses .timeline-table th{background:#fff0f6;font-weight:700;color:#8f1f52}
+#courses .timeline-table th:nth-child(1){width:15%}
+#courses .timeline-table th:nth-child(2),#courses .timeline-table th:nth-child(3){width:7%}
+#courses .timeline-table th:nth-child(4){width:15%}
+#courses .timeline-table th:nth-child(n+5):nth-child(-n+9){width:10%}
+#courses .timeline-table th:nth-child(10){width:6%}
+#courses .timeline-table td:nth-child(10){text-align:center}
+#courses .timeline-table td input:not([type=checkbox]){width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:2px;background:transparent;border-radius:4px;font:inherit;color:inherit;text-overflow:ellipsis}
+#courses .timeline-table td input[type=date]{font-family:system-ui,sans-serif;font-size:.78rem;cursor:pointer!important;color:var(--ink);border:1px solid var(--line);background:var(--card);padding:5px 3px}
+#courses .timeline-table td input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer!important;opacity:.8}
+#courses .timeline-table td input[type=checkbox]{width:16px;height:16px;accent-color:var(--main)}
+#courses .timeline-table .assessment-row{font-weight:700;background:rgba(247,182,207,.14)}
+#courses .timeline-table .assessment-row input{font-weight:700}
+#courses .timeline-table .assessment-row td:nth-child(4){color:#9a275c}
+#mini #cal button.now{position:relative;background:transparent url(calendar-heart.png) center/135% 135% no-repeat;border:1px solid transparent;color:#8f1f52;font-weight:700;box-shadow:none;min-height:29px}
+#mini #cal button.now.has{background-color:#fff2f7}
+#mini #cal button[aria-pressed=true]:not(.now){background:#fce1ed;border-color:#d58eac;font-weight:700}
+@media(max-width:860px){.layout[data-view="courses"]{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #courses .timeline-table th{background:#5e3046;color:#ffe3ee}}
+@container(max-width:800px){
+ #courses .timeline-table{display:block;font-size:.92rem}
+ #courses .timeline-table tr:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ #courses .timeline-table tr:not(:first-child){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:10px;align-items:start}
+ #courses .timeline-table td{display:flex;flex-direction:column;min-width:0;border:0;padding:3px 0;gap:2px;text-align:left}
+ #courses .timeline-table td::before{content:attr(data-label);font:600 .75rem system-ui,sans-serif;color:var(--main)}
+ #courses .timeline-table td:nth-child(10){align-items:flex-start}
+ #courses .timeline-table td input[type=date]{width:100%;font-size:.84rem}
+}
+@container(max-width:420px){#courses .timeline-table tr:not(:first-child){grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px}}
 </style>
 </head>
 <body>
@@ -168,7 +206,7 @@ const DATA={
 ["Worksheet maker (Flyer)","https://teacher.flyer.us/vi?isWorksheets=1&docType=powerpoint"]]};
 const $=id=>document.getElementById(id);
 const list=$("list"),find=$("find"),state={links:DATA,notes:{},pics:[]};
-let db=null,assets=null,ready=false,view=new Date(),sel=key(new Date());
+let db=null,assets=null,ready=false,view=new Date(),sel=key(new Date()),lastCalendarDay=key(new Date());
 function key(d){return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
 function el(tag,text,fn){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(fn){e.type="button";e.onclick=fn}return e}
 async function save(n){if(!window.claude){try{localStorage.setItem(n,JSON.stringify(state[n]));$("status").textContent="Saved on this device."}catch(e){$("status").textContent="Could not save."}return}if(!db){$("status").textContent="Saving is not available in this view.";return}
@@ -190,13 +228,14 @@ function cal(){const y=view.getFullYear(),m=view.getMonth();$("month").textConte
 const c=$("cal");c.replaceChildren(...["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>el("b",d)));
 for(let i=(new Date(y,m,1).getDay()+6)%7;i>0;i--)c.append(el("span"));
 for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const k=key(new Date(y,m,d)),b=el("button",d,()=>{sel=k;cal()});
-if(k===key(new Date()))b.classList.add("now");if(state.notes[k]?.length)b.classList.add("has");b.setAttribute("aria-pressed",k===sel);c.append(b)}
+if(k===key(new Date())){b.classList.add("now");b.setAttribute("aria-current","date")}if(state.notes[k]?.length)b.classList.add("has");b.setAttribute("aria-pressed",k===sel);c.append(b)}
 $("day").textContent=sel.split("-").reverse().join("/");
 const ns=state.notes[sel]||[];$("notes").replaceChildren(...ns.map((t,i)=>{return head(el("div","🔔 "+t),tools(t,v=>{ns[i]=v;cal();save("notes")},()=>{ns.splice(i,1);cal();save("notes")}))}));
 const t=state.notes[key(new Date())]||[];$("today").hidden=!t.length;$("today").textContent="🔔 Today: "+t.join(", ")}
 function pics(){$("pics").replaceChildren(...state.pics.map(p=>{const c=el("div"),i=el("img");i.src="/_blob/"+p.id;i.alt=p.name;
 c.append(i,head(el("div",p.name),tools(p.name,v=>{p.name=v;pics();save("pics")},async()=>{try{await assets.delete(p.id)}catch(e){$("status").textContent="Could not delete the picture.";return}state.pics.splice(state.pics.indexOf(p),1);pics();save("pics")})));return c}))}
-function tick(){const n=new Date();$("clock").textContent=n.toLocaleTimeString("en-GB");$("date").textContent=n.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+function tick(){const n=new Date();$("clock").textContent=n.toLocaleTimeString("en-GB");$("date").textContent=n.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const k=key(n);if(k!==lastCalendarDay){if(sel===lastCalendarDay){sel=k;view=new Date(n.getFullYear(),n.getMonth(),1)}lastCalendarDay=k;cal()}}
 $("prev").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);cal()};
 $("nextm").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);cal()};
 $("addNote").onsubmit=e=>{e.preventDefault();const v=$("note").value.trim();if(!v)return;(state.notes[sel]||=[]).push(v);$("note").value="";cal();save("notes")};
@@ -257,12 +296,14 @@ return{folders:{},syllabus:[1,2,3,4,5,6].map(u=>({Unit:"Unit "+u,Vocabulary:"",G
 function path(){const id=LEVELS.indexOf(lv.value);return tab==="Student tracker"?"private/tracker"+id:"site/course"+id}
 async function flush(){clearTimeout(timer);const p=pending;pending=null;if(!p)return;
 try{await cdb.doc(p[0]).set({json:p[1]});note.textContent="Saved."}catch(e){note.textContent="Could not save. Please try again."}}
-function changed(){if(!cdb){note.textContent="Saving only works on the online page.";return}pending=[doc,JSON.stringify(data)];clearTimeout(timer);timer=setTimeout(flush,800)}
+const localTimelineKey=()=> "kiera-timeline:"+lv.value;
+function restoreTimeline(d){try{const saved=JSON.parse(localStorage.getItem(localTimelineKey())||"{}");for(const r of d.timeline||[]){const v=saved[r.Week];if(v){r.Date=typeof v.Date==="string"?v.Date:r.Date;r.done=typeof v.done==="boolean"?v.done:r.done}}}catch(e){}return d}
+function changed(){if(!cdb){if(tab==="Timeline"&&data?.timeline){try{localStorage.setItem(localTimelineKey(),JSON.stringify(Object.fromEntries(data.timeline.map(r=>[r.Week,{Date:r.Date,done:!!r.done}]))));note.textContent="Saved on this device."}catch(e){note.textContent="Could not save on this device."}}else{note.textContent="Saving only works on the online page."}return}pending=[doc,JSON.stringify(data)];clearTimeout(timer);timer=setTimeout(flush,800)}
 async function open(){const mine=++turn;await flush();doc=path();data=null;lesson=0;body.replaceChildren(el("p","Loading…"));let d=blank();
 if(cdb){try{const s=await cdb.doc(doc).get();if(s.exists)d=JSON.parse(s.data().json)}catch(e){if(mine===turn)body.replaceChildren(el("p","Could not load. Please reload the page."));return}}
-if(mine!==turn)return;data=d;render()}
-function input(val,label,set,type){const i=el("input");i.type=type||"text";i.value=val||"";i.setAttribute("aria-label",label);i.readOnly=!owner;i.oninput=()=>{set(i.value);changed()};return i}
-function table(heads,rows){const wrap=el("div"),t=el("table"),h=el("tr");wrap.className="scroll";h.append(...heads.map(x=>el("th",x)));t.append(h,...rows.map(cells=>{const r=el("tr");r.append(...cells.map(c=>{const td=el("td");td.append(c);return td}));return r}));wrap.append(t);return wrap}
+if(mine!==turn)return;data=!cdb&&tab==="Timeline"?restoreTimeline(d):d;note.textContent="";render()}
+function input(val,label,set,type,editable=owner){const i=el("input");i.type=type||"text";i.value=val||"";i.setAttribute("aria-label",label);i.readOnly=!editable;i.oninput=()=>{set(i.value);changed()};if(i.type==="date"&&editable){i.addEventListener("click",()=>{if(typeof i.showPicker==="function"){try{i.showPicker()}catch(e){}}})}return i}
+function table(heads,rows){const wrap=el("div"),t=el("table"),h=el("tr");wrap.className="scroll";h.append(...heads.map(x=>{const th=el("th",x);th.scope="col";return th}));t.append(h,...rows.map(cells=>{const r=el("tr");r.append(...cells.map((c,i)=>{const td=el("td");td.dataset.label=heads[i]||"Edit";td.append(c);return td}));return r}));wrap.append(t);return wrap}
 function button(text,fn){return el("button",text,()=>{fn();changed();render()})}
 function materials(){return FOLDERS.map(f=>{const d=el("details"),items=data.folders[f]||[];d.className="folder";d.open=d.dataset.f===f;d.dataset.f=f;d.append(el("summary","📁 "+f+" ("+items.length+")"));
 items.forEach((x,n)=>{const a=el("a",x[0]);if(x[1].startsWith("https://"))a.href=x[1];a.target="_blank";a.rel="noopener";const r=el("div");r.className="head";r.append(a);
@@ -270,11 +311,16 @@ if(owner)r.append(tools(x[0],v=>{x[0]=v;changed();render(f)},()=>{items.splice(n
 if(owner){const t=el("input"),u=el("input"),r=el("div");r.className="row";t.placeholder="Title";u.placeholder="https://... (Drive link)";t.setAttribute("aria-label","Title");u.setAttribute("aria-label","Link");
 r.append(t,u,el("button","Add",()=>{const url=u.value.trim();if(!t.value.trim()||!url.startsWith("https://")){note.textContent="Add a title and a link starting with https://";return}(data.folders[f]||=[]).push([t.value.trim(),url]);changed();render(f)}));d.append(r)}
 return d})}
-function grid(key,cols,done){const rows=data[key],out=[];
+function grid(key,cols,done){const rows=data[key],out=[],isTimeline=key==="timeline",canChange=owner||(!cdb&&isTimeline);
 if(done){const n=rows.filter(r=>r.done).length,p=el("progress");p.max=rows.length||1;p.value=n;out.push(el("div","Progress: "+n+"/"+rows.length+" weeks"),p)}
-out.push(table([...cols,...(done?["Done"]:[]),...(owner?[""]:[])],rows.map((r,i)=>{const cells=cols.map(c=>input(r[c],c+" row "+(i+1),v=>r[c]=v));
-if(done){const c=el("input");c.type="checkbox";c.checked=r.done;c.disabled=!owner;c.setAttribute("aria-label","Done row "+(i+1));c.onchange=()=>{r.done=c.checked;changed();render()};cells.push(c)}
-if(owner)cells.push(button("✕",()=>rows.splice(i,1)));return cells})));
+const wrap=table([...cols,...(done?["Done"]:[]),...(owner?[""]:[])],rows.map((r,i)=>{const cells=cols.map(c=>{
+if(isTimeline&&c==="Date")return input(r[c],c+" row "+(i+1),v=>r[c]=v,"date",canChange);
+if(isTimeline&&!owner)return el("span",r[c]||"");
+return input(r[c],c+" row "+(i+1),v=>r[c]=v)});
+if(done){const c=el("input");c.type="checkbox";c.checked=r.done;c.disabled=!canChange;c.setAttribute("aria-label","Done row "+(i+1));c.onchange=()=>{r.done=c.checked;changed();render()};cells.push(c)}
+if(owner)cells.push(button("✕",()=>rows.splice(i,1)));return cells}));
+if(isTimeline){wrap.classList.add("timeline-scroll");const t=wrap.querySelector("table");t.classList.add("timeline-table");[...t.querySelectorAll("tr")].slice(1).forEach((tr,i)=>{if(/\b(test|exam|quiz|assessment|midterm|final)\b|kiểm tra|thi giữa kỳ|thi cuối kỳ/i.test(cols.map(c=>rows[i][c]||"").join(" ")))tr.classList.add("assessment-row")})}
+out.push(wrap);
 if(owner)out.push(button("Add row",()=>rows.push(Object.fromEntries(cols.map(c=>[c,""])))));return out}
 function tracker(){const L=data.lessons[lesson],sel=el("select");sel.setAttribute("aria-label","Lesson");data.lessons.forEach((l,i)=>{const o=el("option","Lesson "+(i+1)+(l.date?" ("+l.date+")":""));o.value=i;sel.append(o)});sel.value=lesson;sel.onchange=()=>{lesson=+sel.value;render()};
 const top=el("div");top.className="row";top.append(sel,input(L.date,"Lesson date",v=>L.date=v,"date"),button("Add lesson",()=>{data.lessons.push({date:"",rows:{}});lesson=data.lessons.length-1}));
@@ -304,7 +350,7 @@ const subs=el("div");subs.className="subs";
 const items=[["home","🏠 Home"],["aids","🧸 Teaching Aids"],["courses","📚 Courses"]].map(([v,t])=>{const b=el("button",t,()=>go(v));b.dataset.v=v;return b});
 for(const n of Object.keys(state.links))subs.append(el("button",n,()=>{find.value="";show();[...list.querySelectorAll("h2")].find(h=>h.textContent===n)?.scrollIntoView({behavior:"smooth"})}));
 find.placeholder="Search teaching aids";
-function go(v){mid.dataset.view=v;subs.hidden=v!=="aids";for(const b of items)b.setAttribute("aria-pressed",b.dataset.v===v)}
+function go(v){mid.dataset.view=v;mid.closest(".layout").dataset.view=v;subs.hidden=v!=="aids";for(const b of items)b.setAttribute("aria-pressed",b.dataset.v===v)}
 side.replaceChildren(items[0],items[1],subs,items[2]);go("home")})();
 </script>
 </body>
