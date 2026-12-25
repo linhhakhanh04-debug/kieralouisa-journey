@@ -194,6 +194,73 @@ main:has(.layout[data-view="courses"]){max-width:1680px;width:100%}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #courses .syllabus-table th{background:#5e3046;color:#ffe3ee}}
 :root[data-theme="dark"] #courses :is(.syllabus-table,.timeline-table) th{background:#5e3046;color:#ffe3ee}
 
+/* Personal planner on Home, in the original pastel desktop theme. */
+main:has(.layout[data-view="home"]){max-width:1360px;width:100%}
+.layout[data-view="home"]{grid-template-columns:150px minmax(0,1fr) 220px;gap:12px}
+.layout[data-view="home"] .mid{min-width:0}
+.home{container-type:inline-size}
+.home .apps{margin:18px auto 0;max-width:680px}
+.home .dashboard{margin:28px auto 0;text-align:left;max-width:100%;padding:0 2px 6px}
+.dashboard .dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:stretch}
+.dashboard .dash-card{--surface:#fff7fa;--accent:#ba507c;--stroke:#efbbd0;--field:rgba(255,255,255,.78);--shade:#f9e2ec;position:relative;min-width:0;border:1.5px solid var(--stroke);border-radius:17px;background:var(--surface);padding:15px;box-shadow:0 3px 0 rgba(183,105,140,.07);color:var(--ink);display:flex;flex-direction:column}
+.dashboard .dash-card.notes-card{--surface:#fff9ed;--accent:#a37b42;--stroke:#ecd8ad;--shade:#f5e8c9}
+.dashboard .dash-card.schedule-card{--surface:#f6efff;--accent:#9470b6;--stroke:#dfc9f2;--shade:#eadbf8}
+.dashboard .dash-card.countdown-card{--surface:#fff0f5;--accent:#b64673;--stroke:#efbdd2;--shade:#f9dce8}
+.dashboard .dash-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;min-width:0;margin-bottom:12px}
+.dashboard .dash-head h2{font-size:1.23rem;line-height:1.2;margin:0;color:var(--accent);font-weight:700}
+.dashboard .dash-head p{font:500 .72rem/1.3 system-ui,sans-serif;color:var(--ink);opacity:.7;margin:4px 0 0}
+.dashboard .dash-icon{font:1.25rem/1 system-ui,sans-serif;display:grid;place-items:center;border:1px solid var(--stroke);background:var(--field);border-radius:11px;height:34px;width:34px;flex:0 0 34px;color:var(--accent)}
+.dashboard input:not([type=checkbox]),.dashboard textarea{width:100%;min-width:0;max-width:100%;border:1px solid var(--stroke);border-radius:8px;padding:8px 9px;font:400 .86rem/1.35 system-ui,sans-serif;background:var(--field);color:var(--ink);box-sizing:border-box}
+.dashboard input[type=text],.dashboard textarea{cursor:text!important}
+.dashboard textarea{resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere}
+.dashboard input::placeholder,.dashboard textarea::placeholder{color:var(--ink);opacity:.48}
+.dashboard input:focus-visible,.dashboard textarea:focus-visible,.dashboard button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.dashboard button{font:600 .78rem/1.35 system-ui,sans-serif;color:var(--ink);border:1px solid var(--stroke);background:var(--field);border-radius:8px;padding:7px 10px;min-height:33px;cursor:pointer!important}
+.dashboard .dash-add{background:var(--shade);color:var(--ink);white-space:nowrap}
+.dashboard .dash-remove{background:transparent;width:29px;min-height:29px;padding:2px;font-size:1rem;border-color:transparent;color:var(--accent)}
+.dashboard .dash-remove:hover{background:var(--shade);border-color:var(--stroke)}
+.dashboard .task-list{display:flex;flex-direction:column;gap:5px;margin:10px 0;min-height:82px}
+.dashboard .task-row{display:grid;grid-template-columns:20px minmax(0,1fr) 29px;gap:6px;align-items:center}
+.dashboard .task-row input[type=checkbox]{width:17px;height:17px;min-width:17px;margin:0;accent-color:var(--accent);cursor:pointer!important}
+.dashboard .task-row input[type=text]{padding:6px;background:transparent;border:1px solid transparent}
+.dashboard .task-row input[type=text]:hover{border-color:var(--stroke)}
+.dashboard .task-row.is-done input[type=text]{text-decoration:line-through;opacity:.55}
+.dashboard .task-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-top:auto}
+.dashboard .task-progress{height:7px;border-radius:10px;background:var(--shade);overflow:hidden}
+.dashboard .task-progress span{display:block;height:100%;background:var(--accent);border-radius:10px;transition:width .18s}
+.dashboard .small-note{font:400 .73rem/1.4 system-ui,sans-serif;color:var(--ink);opacity:.68;margin:7px 0 0}
+.dashboard .empty-note{font:400 .82rem/1.5 system-ui,sans-serif;color:var(--ink);opacity:.65;margin:10px 0}
+.dashboard .notes-input{flex:1;min-height:175px;line-height:25px!important;padding:9px 10px!important;background:repeating-linear-gradient(to bottom,transparent 0 24px,rgba(181,145,84,.16) 24px 25px) 0 9px/100% 25px,var(--field)!important}
+.dashboard .schedule-list{display:grid;gap:5px}
+.dashboard .schedule-row{display:grid;grid-template-columns:51px minmax(0,1fr);gap:6px;align-items:center;border:1px solid transparent;border-radius:8px;padding:4px}
+.dashboard .schedule-day{font:600 .75rem/1.35 system-ui,sans-serif;color:var(--accent);text-align:center}
+.dashboard .schedule-day small{display:block;font-size:.62rem;font-weight:600}
+.dashboard .schedule-row.is-today{background:var(--shade);border-color:var(--stroke)}
+.dashboard .schedule-row textarea{min-height:35px;padding:6px 8px;font-size:.8rem;line-height:1.4;resize:vertical}
+.dashboard .countdown-list{display:grid;gap:9px;margin:0 0 12px}
+.dashboard .event-row{display:grid;grid-template-columns:59px minmax(0,1fr) 29px;gap:8px;align-items:center;padding:7px;border:1px solid var(--stroke);border-radius:10px;background:var(--field)}
+.dashboard .event-number{text-align:center;color:var(--accent);font:700 1.65rem/1 system-ui,sans-serif;overflow-wrap:anywhere}
+.dashboard .event-number small{display:block;font-size:.65rem;font-weight:500;line-height:1.3;margin-top:3px}
+.dashboard .event-fields{min-width:0;display:grid;gap:4px}
+.dashboard .event-fields input{padding:5px 6px!important;font-size:.78rem!important;border-color:transparent!important;background:transparent!important}
+.dashboard .event-fields input:hover,.dashboard .event-fields input:focus{border-color:var(--stroke)!important}
+.dashboard .event-fields input[type=date],.dashboard .event-form input[type=date]{cursor:pointer!important}
+.dashboard .event-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px;margin-top:auto}
+.dashboard .event-form input:first-child{grid-column:1/-1}
+.dashboard .dash-status{font:400 .72rem/1.45 system-ui,sans-serif;color:var(--ink);opacity:.7;text-align:center;margin:12px 0 0}
+@supports(field-sizing:content){.dashboard .schedule-row textarea{field-sizing:content}}
+@container(max-width:535px){.dashboard .dash-grid{grid-template-columns:minmax(0,1fr)}.dashboard .dash-card{padding:13px}}
+@media(max-width:860px){.layout[data-view="home"]{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.dashboard .task-progress span{transition:none}}
+:root[data-theme="dark"] .dashboard .dash-card{--surface:#402631;--accent:#ffc4df;--stroke:#845069;--field:#51313e;--shade:#63394d}
+:root[data-theme="dark"] .dashboard .notes-card{--surface:#413626;--accent:#ffdc9a;--stroke:#816e50;--field:#4c402e;--shade:#615039}
+:root[data-theme="dark"] .dashboard .schedule-card{--surface:#372944;--accent:#e3caff;--stroke:#71558b;--field:#453352;--shade:#57406b}
+@media(prefers-color-scheme:dark){
+:root:not([data-theme="light"]) .dashboard .dash-card{--surface:#402631;--accent:#ffc4df;--stroke:#845069;--field:#51313e;--shade:#63394d}
+:root:not([data-theme="light"]) .dashboard .notes-card{--surface:#413626;--accent:#ffdc9a;--stroke:#816e50;--field:#4c402e;--shade:#615039}
+:root:not([data-theme="light"]) .dashboard .schedule-card{--surface:#372944;--accent:#e3caff;--stroke:#71558b;--field:#453352;--shade:#57406b}
+}
+
 </style>
 </head>
 <body>
@@ -520,6 +587,118 @@ for(const n of Object.keys(state.links))subs.append(el("button",n,()=>{find.valu
 find.placeholder="Search teaching aids";
 function go(v){mid.dataset.view=v;mid.closest(".layout").dataset.view=v;subs.hidden=v!=="aids";for(const b of items)b.setAttribute("aria-pressed",b.dataset.v===v)}
 side.replaceChildren(items[0],items[1],subs,items[2]);go("home")})();
+
+// A private, device-local daily planner on Home.
+(()=>{
+  const host=document.querySelector(".home");
+  if(!host)return;
+  const keyName="kiera-home-dashboard-v1",days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  const fresh=()=>({tasks:{},note:"",schedule:{},events:[]});
+  let planner=fresh(),loadError=false;
+  try{
+    const raw=localStorage.getItem(keyName);
+    if(raw){const saved=JSON.parse(raw);if(saved&&typeof saved==="object"){
+      planner.tasks=saved.tasks&&typeof saved.tasks==="object"&&!Array.isArray(saved.tasks)?saved.tasks:{};
+      planner.note=typeof saved.note==="string"?saved.note:"";
+      planner.schedule=saved.schedule&&typeof saved.schedule==="object"?saved.schedule:{};
+      planner.events=Array.isArray(saved.events)?saved.events.filter(e=>e&&typeof e==="object"):[];
+    }}
+  }catch(e){loadError=true}
+  const id=()=>typeof crypto.randomUUID==="function"?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);
+  const stamp=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+  const dayNumber=s=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(s||""))return NaN;const [y,m,d]=s.split("-").map(Number);return Date.UTC(y,m-1,d)/86400000};
+  const fmtDate=d=>d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"});
+  const status=el("p","Your planner is saved on this device.");status.className="dash-status";status.setAttribute("role","status");
+  if(loadError)status.textContent="Could not read saved planner data.";
+  function save(){
+    try{localStorage.setItem(keyName,JSON.stringify(planner));status.textContent="Your planner is saved on this device."}
+    catch(e){status.textContent="Could not save the planner. Check browser storage."}
+  }
+  const dashboard=el("section");dashboard.className="dashboard";dashboard.setAttribute("aria-label","Personal planner");
+  const grid=el("div");grid.className="dash-grid";dashboard.append(grid,status);
+  function card(title,caption,icon,kind){
+    const root=el("section");root.className="dash-card "+kind;root.setAttribute("aria-label",title);
+    const header=el("div");header.className="dash-head";
+    const group=el("div"),heading=el("h2",title),sub=el("p",caption),symbol=el("span",icon);symbol.className="dash-icon";symbol.setAttribute("aria-hidden","true");
+    group.append(heading,sub);header.append(group,symbol);root.append(header);grid.append(root);return {root,sub};
+  }
+  function field(type,label,placeholder,value=""){
+    const i=el("input");i.type=type;i.value=value;i.setAttribute("aria-label",label);if(placeholder)i.placeholder=placeholder;
+    if(type==="date"){i.addEventListener("click",()=>{if(typeof i.showPicker==="function")try{i.showPicker()}catch(e){}})}
+    return i;
+  }
+  function removeButton(label,fn){const b=el("button","×",fn);b.className="dash-remove";b.setAttribute("aria-label",label);b.title=label;return b}
+  function addButton(text){const b=el("button",text);b.type="submit";b.className="dash-add";return b}
+  const taskCard=card("Today's To-do List",fmtDate(new Date()),"♡","tasks-card");
+  const track=el("div"),fill=el("span"),taskCount=el("p"),taskList=el("div");track.className="task-progress";track.setAttribute("role","progressbar");track.setAttribute("aria-label","Today's tasks completed");track.setAttribute("aria-valuemin","0");track.setAttribute("aria-valuemax","100");track.append(fill);taskCount.className="small-note";taskList.className="task-list";
+  const taskForm=el("form"),newTask=field("text","New task","Add a task…");taskForm.className="task-form";newTask.required=true;taskForm.append(newTask,addButton("+ Add"));
+  taskCard.root.append(track,taskCount,taskList,taskForm);
+  let activeDay=stamp();
+  function tasks(){const list=planner.tasks[activeDay];return Array.isArray(list)?list:planner.tasks[activeDay]=[]}
+  function taskProgress(){
+    const list=tasks(),done=list.filter(t=>t.done).length,percent=list.length?Math.round(done/list.length*100):0;
+    taskCount.textContent=done+" / "+list.length+" completed";fill.style.width=percent+"%";track.setAttribute("aria-valuenow",String(percent));
+  }
+  function renderTasks(){
+    taskCard.sub.textContent=fmtDate(new Date());taskList.replaceChildren();const list=tasks();
+    if(!list.length){const p=el("p","Nothing on your list yet.");p.className="empty-note";taskList.append(p)}
+    list.forEach(task=>{
+      const r=el("div");r.className="task-row";r.classList.toggle("is-done",!!task.done);
+      const check=el("input");check.type="checkbox";check.checked=!!task.done;check.setAttribute("aria-label","Complete "+(task.text||"task"));
+      const name=field("text","Task name","Task",typeof task.text==="string"?task.text:"");
+      check.onchange=()=>{task.done=check.checked;r.classList.toggle("is-done",task.done);save();taskProgress()};
+      name.oninput=()=>{task.text=name.value;check.setAttribute("aria-label","Complete "+(task.text||"task"));remove.setAttribute("aria-label","Remove "+(task.text||"task"));save()};
+      const remove=removeButton("Remove "+(task.text||"task"),()=>{planner.tasks[activeDay]=tasks().filter(t=>t.id!==task.id);save();renderTasks()});
+      r.append(check,name,remove);taskList.append(r)
+    });taskProgress()
+  }
+  taskForm.onsubmit=e=>{e.preventDefault();const text=newTask.value.trim();if(!text)return;tasks().push({id:id(),text,done:false});newTask.value="";save();renderTasks();newTask.focus()};
+  const notesCard=card("Quick Notes","Ideas, reminders and little thoughts","✎","notes-card");
+  const notes=el("textarea");notes.className="notes-input";notes.rows=6;notes.value=planner.note;notes.setAttribute("aria-label","Quick notes");notes.placeholder="Write your notes here…";notes.oninput=()=>{planner.note=notes.value;save()};notesCard.root.append(notes);
+
+  const scheduleCard=card("My Teaching Schedule","Weekly timetable","▦","schedule-card");
+  const scheduleList=el("div");scheduleList.className="schedule-list";scheduleCard.root.append(scheduleList);
+  function updateScheduleDay(){
+    const today=(new Date().getDay()+6)%7;
+    [...scheduleList.children].forEach((r,i)=>{r.classList.toggle("is-today",i===today);const label=r.querySelector(".schedule-day small");label.hidden=i!==today;if(i===today)r.setAttribute("aria-current","date");else r.removeAttribute("aria-current")})
+  }
+  days.forEach((day,i)=>{
+    const r=el("div");r.className="schedule-row";const label=el("div",day.slice(0,3));label.className="schedule-day";label.append(el("small","Today"));
+    const a=el("textarea");a.rows=1;a.setAttribute("aria-label",day+" teaching schedule");a.placeholder="Time · Class";a.value=typeof planner.schedule[day]==="string"?planner.schedule[day]:"";
+    const grow=()=>{if(!CSS.supports("field-sizing","content")){a.style.height="auto";if(a.scrollHeight)a.style.height=(a.scrollHeight+2)+"px"}};
+    a.oninput=()=>{planner.schedule[day]=a.value;save();grow()};requestAnimationFrame(grow);r.append(label,a);scheduleList.append(r)
+  });
+  const countdownCard=card("Countdown","Days until your important dates","✧","countdown-card");
+  const eventList=el("div");eventList.className="countdown-list";const eventForm=el("form");eventForm.className="event-form";
+  const eventName=field("text","New event name","Event name"),eventDate=field("date","New event date","");eventName.required=eventDate.required=true;
+  eventForm.append(eventName,eventDate,addButton("+ Add event"));countdownCard.root.append(eventList,eventForm);
+  function countLabel(node,event){
+    const n=dayNumber(event.date)-dayNumber(stamp());
+    if(!Number.isFinite(n)){node.textContent="—";node.append(el("small","choose date"))}
+    else if(n===0){node.textContent="♡";node.append(el("small","today"))}
+    else{node.textContent=String(Math.abs(Math.round(n)));node.append(el("small",n>0?(n===1?"day left":"days left"):(n===-1?"day ago":"days ago")))}
+  }
+  function renderEvents(){
+    eventList.replaceChildren();
+    if(!planner.events.length){const p=el("p","Add an exam, birthday or special date to start counting down.");p.className="empty-note";eventList.append(p)}
+    planner.events.forEach(event=>{
+      const r=el("div");r.className="event-row";r.dataset.eventId=event.id;
+      const c=el("div");c.className="event-number";c.setAttribute("aria-label","Days until event");countLabel(c,event);
+      const f=el("div");f.className="event-fields";const n=field("text","Event name","Event",event.name||""),d=field("date","Event date","",event.date||"");
+      const remove=removeButton("Remove event "+(event.name||""),()=>{planner.events=planner.events.filter(e=>e.id!==event.id);save();renderEvents()});
+      n.oninput=()=>{event.name=n.value;remove.setAttribute("aria-label","Remove event "+event.name);save()};
+      d.oninput=()=>{event.date=d.value;save();countLabel(c,event)};
+      f.append(n,d);r.append(c,f,remove);eventList.append(r)
+    })
+  }
+  eventForm.onsubmit=e=>{e.preventDefault();const name=eventName.value.trim(),date=eventDate.value;if(!name||!Number.isFinite(dayNumber(date)))return;
+    planner.events.push({id:id(),name,date});eventName.value=eventDate.value="";save();renderEvents();eventName.focus()};
+  host.append(dashboard);renderTasks();updateScheduleDay();renderEvents();
+  setInterval(()=>{
+    const today=stamp();if(today===activeDay)return;activeDay=today;newTask.value="";renderTasks();updateScheduleDay();
+    for(const r of eventList.querySelectorAll(".event-row")){const event=planner.events.find(e=>e.id===r.dataset.eventId);if(event)countLabel(r.querySelector(".event-number"),event)}
+  },1000);
+})();
 </script>
 </body>
 </html>
