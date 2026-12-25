@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kieralouisa journey</title>
+<meta name="claude:search" content="A pastel pink hub of English-learning links for students, with games, revision, exam practice, resources, classroom tools, a search box and a reminder calendar.">
+<link href="https://fonts.googleapis.com/css2?family=Charm:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#ffe8f0;--card:#fff;--ink:#5a2a40;--main:#c2457a;--line:#f7b6cf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#2b1620;--card:#41212f;--ink:#ffe3ee;--main:#ff9ec4;--line:#7a3b58}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#2b1620;--card:#41212f;--ink:#ffe3ee;--main:#ff9ec4;--line:#7a3b58}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Charm,system-ui,sans-serif}
+main{max-width:860px;margin:auto;padding:28px 16px}
+h1,h2{font-family:Charm,system-ui,sans-serif;color:var(--main);line-height:1.2}
+h1{font-size:2.6rem;margin:0}
+input{width:100%;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:99px;padding:12px 20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.grid a{display:block;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:14px 16px;color:inherit;text-decoration:none}
+.grid a:hover,.grid a:focus-visible{border-color:var(--main)}
+body{background-image:radial-gradient(var(--line) 2px,transparent 2px);background-size:28px 28px}
+header,.box{background:var(--card);border:2px solid var(--line);border-radius:24px;padding:16px 20px;margin-bottom:16px}
+header{text-align:center}#clock{font:700 2rem Charm,system-ui}
+button,.box input{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:6px 10px;width:auto}
+button{cursor:pointer}
+#cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin:8px 0}
+#cal button{padding:6px 0}#cal .now{border-color:var(--main);border-width:3px}#cal .has{background:var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.grid img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px}
+details>summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+#mini{width:fit-content;max-width:100%}#mini[open]{width:auto}#mini>summary{font-weight:700}
+.head{display:flex;gap:6px;align-items:flex-start;justify-content:space-between}.head>:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+.more>summary{padding:0 8px;font-size:1.3rem;line-height:1.2}.more[open]{flex-basis:100%}.head:has(.more[open]){flex-wrap:wrap}
+.cute{display:flex;justify-content:center;gap:18px;font-size:2rem}.cute span{animation:hop 1.6s ease-in-out infinite}
+.cute span:nth-child(2n){animation-delay:.5s}
+@keyframes hop{50%{transform:translateY(-10px) rotate(8deg)}}
+@media(prefers-reduced-motion:reduce){.cute span{animation:none}}
+header{background:#fde3e4 url(bg.jpeg) center bottom/100% auto no-repeat;color:#5a2a40;min-height:0;padding-bottom:37%}
+header h1{color:#a82f63}header p{margin:4px 0}
+.time{text-align:center}
+header{padding-left:12px;padding-right:12px}
+header h1{display:inline-block;background:rgba(255,255,255,.94);color:#8f1f52;font-weight:700;font-size:clamp(1.7rem,7vw,2.8rem);line-height:1.5;padding:0 18px;border-radius:99px;box-shadow:0 3px 0 #f29abd}
+header p{display:table;margin:8px auto;background:rgba(255,255,255,.9);padding:0 14px;border-radius:99px;font-weight:700}
+header{position:relative}#ribbon{position:absolute;top:0;right:0;width:24%;max-width:170px;pointer-events:none}
+header h1,header p{position:relative}
+.deco{display:flex;justify-content:center;align-items:center;gap:8px}
+#cam{position:relative;width:68%;max-width:460px;container-type:inline-size}#cam>img{width:100%;display:block}
+#cam>div{position:absolute;left:11%;top:31%;width:49%;height:55%;display:flex;flex-direction:column;justify-content:center;color:#8f1f52;line-height:1.3}
+#cam #clock{font-size:8cqw}#cam #date{font-size:3.8cqw;padding:0 4px}
+#cat{width:30%;max-width:200px}
+*{cursor:url(cursor.png) 2 2,auto!important}
+input[type=text],input[type=url],input:not([type]){cursor:text!important}
+body{overflow-x:hidden}main{padding-top:0}
+header{width:100vw;margin:0 0 16px calc(50% - 50vw);height:320px;padding:10px 8px 0;border:0;border-radius:0;background-image:url(banner.jpg);background-size:auto 100%;background-position:center bottom}
+.deco{flex-wrap:wrap;justify-content:flex-start}
+#cam{width:52%}#cat{width:23%}#mini{width:20%}#mini>summary img{width:100%;display:block}
+#mini[open]{width:100%}#mini[open]>summary img{width:110px}
+.slide{overflow:hidden;margin-top:10px}.slide img{display:block;width:min(100%,420px);animation:glide 6s ease-in-out infinite alternate;position:relative}
+@keyframes glide{from{left:0;transform:translateX(0)}to{left:100%;transform:translateX(-100%)}}
+@media(prefers-reduced-motion:reduce){.slide img{animation:none}}
+.slide{display:flex;justify-content:center;align-items:flex-end;gap:10px}
+.slide img{animation:none;width:min(65%,420px)}.slide #girl{width:min(22%,110px);border:0;background:none;padding:0}.slide #girl img{width:100%;display:block}
+header h1{font-size:clamp(1.5rem,6vw,2.1rem)}
+/* retro window layout */
+main{max-width:1080px;padding:12px 10px}
+.win{display:flex;justify-content:space-between;gap:8px;background:linear-gradient(90deg,#ffdbe8,#fff4cc,#dcf7e3,#dde6ff,#f6dcff);color:#8f1f52;border:3px solid var(--line);border-radius:18px 18px 4px 4px;padding:4px 14px;font-weight:700}
+.win span span{display:inline-block;border:2px solid var(--line);border-radius:6px;background:#fff;padding:0 9px;margin-left:5px}
+header{width:auto;margin:0 0 12px;height:300px;border:3px solid var(--line);border-radius:4px}
+.layout{display:grid;grid-template-columns:180px minmax(0,1fr) 270px;gap:12px;align-items:start}
+.side,.mid,.layout>.time{border:3px solid var(--line);border-radius:10px;background:var(--card);padding:10px;margin:0}
+.side h2,.bar{margin:0 0 6px;font-size:1.2rem;text-align:center;background:repeating-linear-gradient(90deg,transparent 0 8px,rgba(247,128,176,.25) 8px 16px),repeating-linear-gradient(transparent 0 8px,rgba(247,128,176,.25) 8px 16px);border-radius:8px}
+.side button{display:block;width:100%;text-align:left;border:0;border-bottom:2px dotted var(--line);border-radius:0}
+.mid .grid{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.time .deco{justify-content:center}.time #cam{width:100%}.time #cat{width:55%}.time #mini,.time #mini[open]{width:100%;text-align:center}.time #mini>summary img{width:80px;margin:auto}
+#mini #cal{gap:2px;font-size:.85rem}#mini #cal button{padding:3px 0;border-width:1px}
+.time .slide img{width:65%}.time .slide #girl{width:30%}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+#courses select{font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:6px}
+#ctabs button[aria-pressed="true"]{background:var(--line)}.folder{border-bottom:2px dotted var(--line);padding:6px 0}.folder a{color:var(--main)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;font-size:.85rem}th,td{border:1px solid var(--line);padding:2px 4px;white-space:nowrap}
+#courses td input{width:8.5em;border:0;padding:2px}#courses td input[type=checkbox]{width:auto}progress{width:100%;accent-color:var(--main)}
+.side button[aria-pressed="true"]{background:var(--line)}.subs{padding-left:14px;font-size:.9rem}.subs[hidden]{display:none}
+.mid[data-view="home"]>:not(.home,#today){display:none}
+.mid[data-view="aids"]>:is(.home,.bar,#courses){display:none}
+.mid[data-view="courses"]>:not(#courses){display:none}
+.home{text-align:center;padding:24px 4px}.home .me{height:110px}.home form input{width:min(100%,460px);border-radius:99px;padding:12px 20px;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line)}
+.apps{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:20px}
+.apps a{width:68px;text-decoration:none;color:inherit}.apps span{display:grid;place-items:center;width:52px;height:52px;margin:auto;border-radius:50%;background:var(--bg);border:2px solid var(--line);font-size:1.5rem}
+.apps span{overflow:hidden}.apps span img{width:100%;height:100%;object-fit:cover}
+.more>summary{font-weight:700;background:var(--bg);border:2px solid var(--line);border-radius:8px}
+</style>
+</head>
+<body>
+<main>
+<header><img id="ribbon" src="ribbon.png" alt=""><h1>Kieralouisa journey</h1>
+<p><em>“Hard work, pays off”</em></p></header><div class="box time"><div class="deco"><div id="cam"><img src="camera.png" alt=""><div><div id="clock"></div><div id="date"></div></div></div><img id="cat" src="cat.png" alt="Cat holding tulips"><details id="mini"><summary aria-label="Reminder calendar"><img src="calendar.png" alt=""></summary><div class="row"><button id="prev" aria-label="Previous month">‹</button><b id="month"></b><button id="nextm" aria-label="Next month">›</button></div>
+<div id="cal"></div><b id="day"></b><div id="notes"></div>
+<form class="row" id="addNote" hidden><input id="note" placeholder="What to remember" required><button>Add reminder</button></form></details></div><div class="slide"><img src="slide.png" alt=""><button type="button" id="girl" aria-label="Play or stop music" aria-pressed="false"><img src="girl2.png" alt=""></button></div></div>
+<p id="today" class="box" hidden></p><p id="status" role="status"></p>
+
+<input id="find" placeholder="Search, e.g. unit 7" aria-label="Search">
+<div id="list"></div>
+<p id="none" hidden>No matches. Try another word.</p>
+<section class="box" id="courses"><h2>📚 Courses</h2><div class="row"><select id="lv" aria-label="Level"></select></div><div class="row" id="ctabs"></div><p id="cnote" role="status"></p><div id="cbody"></div></section>
+<form class="box row" id="addLink" hidden><b>Add a link</b><select id="cat" aria-label="Group"></select><input id="lt" placeholder="Title" required><input id="lu" type="url" placeholder="https://..." required><button>Add</button></form>
+<div class="box" id="ideas" hidden><h2>💡 Idea for teaching</h2><label>Upload pictures <input id="up" type="file" accept="image/*" multiple></label><div class="grid" id="pics"></div></div>
+</main>
+<script>
+// Add a link: ["Title","https://..."]
+const DATA={
+"🎮 Games":[
+["Games to Learn English","https://www.gamestolearnenglish.com/search/"],
+["Wordshake (British Council)","https://learnenglishkids.britishcouncil.org/fun-games/games/wordshake"],
+["Padlet Arcade","https://arcade.padlet.com/"],
+["ESL Games","https://eslgames.simple.edu.vn/"],
+["Baamboozle","https://www.baamboozle.com/index.php/game/3208207?page=2"],
+["Questora Play","https://questoraplay.app/"]],
+"📝 Revision":[
+["Everybody Up 3, Unit 7 (Wordwall)","https://wordwall.net/vi/resource/83761918/everybody-up-3-unit-7-places-to-go"],
+["Everybody Up 3, Unit 7 (vocabulary)","https://bestflashcard.com/learning-english-vocabulary/oxford-everybody-up-3-unit-7/quiz"],
+["Everybody Up 2, Units 5–6 review","https://wordwall.net/vi/resource/20409712/everybody-up-2-review-units-5-6"],
+["Hoclieu exercises","https://oltm.hoclieu.vn/skill/97b680f0-737a-4d4d-8578-2b2f214d3242?lessonId=08dd9e4c-9620-4df3-8c35-4d1537504c17"],
+["GlobalSpeak","https://app.globalspeak.vn/unit/699fbd3045ad601309214d76"],
+["Your Homework vocabulary","https://yourhomework.net/vocabulary/lesson/000000077441"],
+["Grade 7 English","https://dailoienglishpro.com/lop-7/p-3.htm"]],
+"🏆 Exam practice":[
+["Cambridge Starters, Movers, Flyers (NEST English)","https://nestenglish.io.vn/cambridge/"],
+["Flyers mock tests (NEST English)","https://nestenglish.io.vn/cambridge/#flyers-mock-tests"],
+["Gifted English exam papers 2026","https://springboard.vn/tuyen-tap-de-thi-chinh-thuc-chuyen-anh-2026/"]],
+"📚 Videos and resources":[
+["Grade 3 English videos","https://www.eslgamesplus.com/esl-3rd-grade-learning-videos/"],
+["Global Success 10 (flipbook)","https://fliphtml5.com/ehltk/qeyy/%28B%E1%BA%A3n_HS%29_GLOBAL_SUCCESS_10/1/"],
+["Online flipbook","https://online.flipbuilder.com/sdtta/xyup/"],
+["Hoclieu.app","https://hoclieu.app/"],
+["Lexi Library","https://lexilibrary.study/"],
+["Easy Peasy English","https://easypeasyenglish.asia/demo"],
+["LITS Center","https://lits.center.edu.vn/training/elearn/topic"],
+["Exam prep (Thầy Thắng)","https://onthithaythang.vn/shop/page/13/"],
+["Twinkl: spot the camouflaged animal","https://www.twinkl.com.vn/resource/foundation-phase-life-skills-spot-the-camouflaged-animal-interactive-binoculars-activity-caps-aligned-za-nst-1778658483"],
+["Activity on Claude","https://claude.ai/artifact/BjEkUwPz3QwzSvwEcBA1d9"]],
+"🧰 Teacher tools":[
+["Noise meter (Bouncy Balls)","https://bouncyballs.org/"],
+["Duck race name picker","https://www.online-stopwatch.com/duck-race/full-screen/"],
+["Worksheet maker (Flyer)","https://teacher.flyer.us/vi?isWorksheets=1&docType=powerpoint"]]};
+const $=id=>document.getElementById(id);
+const list=$("list"),find=$("find"),state={links:DATA,notes:{},pics:[]};
+let db=null,assets=null,ready=false,view=new Date(),sel=key(new Date());
+function key(d){return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+function el(tag,text,fn){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(fn){e.type="button";e.onclick=fn}return e}
+async function save(n){if(!window.claude){try{localStorage.setItem(n,JSON.stringify(state[n]));$("status").textContent="Saved on this device."}catch(e){$("status").textContent="Could not save."}return}if(!db){$("status").textContent="Saving is not available in this view.";return}
+try{await db.doc("site/"+n).set({json:JSON.stringify(state[n])});$("status").textContent="Saved."}catch(e){$("status").textContent="Could not save. Please try again."}}
+// Three-dot menu: rename and delete
+function tools(name,rename,remove,force){const m=el("details");m.className="more";if(!ready&&!force){m.hidden=true;return m}
+const sum=el("summary","⋮");sum.setAttribute("aria-label","Options for "+name);const r=el("div");r.className="row";
+const edit=el("button","Rename",()=>{const i=el("input");i.value=name;r.replaceChildren(i,el("button","Save",()=>{if(i.value.trim())rename(i.value.trim())}));i.focus()});
+let sure=false;const del=el("button","Delete",()=>{if(!sure){sure=true;del.textContent="Really delete?";return}remove()});r.append(edit,del);m.append(sum,r);return m}
+function head(a,m){const h=el("div");h.className="head";h.append(a,m);return h}
+function show(){const k=find.value.trim().toLowerCase();list.replaceChildren();
+for(const[name,items]of Object.entries(state.links)){const hit=items.filter(x=>x[0].toLowerCase().includes(k));if(!hit.length)continue;
+const g=el("div");g.className="grid";
+for(const x of hit){const c=el("div"),a=el("a",x[0]);if(x[1].startsWith("https://"))a.href=x[1];a.target="_blank";a.rel="noopener";
+c.append(head(a,tools(x[0],v=>{x[0]=v;show();save("links")},()=>{items.splice(items.indexOf(x),1);show();save("links")})));g.append(c)}
+list.append(el("h2",name),g)}
+$("none").hidden=!!list.children.length}
+function cal(){const y=view.getFullYear(),m=view.getMonth();$("month").textContent=view.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+const c=$("cal");c.replaceChildren(...["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>el("b",d)));
+for(let i=(new Date(y,m,1).getDay()+6)%7;i>0;i--)c.append(el("span"));
+for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const k=key(new Date(y,m,d)),b=el("button",d,()=>{sel=k;cal()});
+if(k===key(new Date()))b.classList.add("now");if(state.notes[k]?.length)b.classList.add("has");b.setAttribute("aria-pressed",k===sel);c.append(b)}
+$("day").textContent=sel.split("-").reverse().join("/");
+const ns=state.notes[sel]||[];$("notes").replaceChildren(...ns.map((t,i)=>{return head(el("div","🔔 "+t),tools(t,v=>{ns[i]=v;cal();save("notes")},()=>{ns.splice(i,1);cal();save("notes")}))}));
+const t=state.notes[key(new Date())]||[];$("today").hidden=!t.length;$("today").textContent="🔔 Today: "+t.join(", ")}
+function pics(){$("pics").replaceChildren(...state.pics.map(p=>{const c=el("div"),i=el("img");i.src="/_blob/"+p.id;i.alt=p.name;
+c.append(i,head(el("div",p.name),tools(p.name,v=>{p.name=v;pics();save("pics")},async()=>{try{await assets.delete(p.id)}catch(e){$("status").textContent="Could not delete the picture.";return}state.pics.splice(state.pics.indexOf(p),1);pics();save("pics")})));return c}))}
+function tick(){const n=new Date();$("clock").textContent=n.toLocaleTimeString("en-GB");$("date").textContent=n.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+$("prev").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1,1);cal()};
+$("nextm").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);cal()};
+$("addNote").onsubmit=e=>{e.preventDefault();const v=$("note").value.trim();if(!v)return;(state.notes[sel]||=[]).push(v);$("note").value="";cal();save("notes")};
+$("addLink").onsubmit=e=>{e.preventDefault();const u=$("lu").value.trim();if(!u.startsWith("https://")){$("status").textContent="Links must start with https://";return}
+state.links[$("cat").value].push([$("lt").value.trim(),u]);e.target.reset();show();save("links")};
+$("up").onchange=async e=>{for(const f of e.target.files){try{const r=await assets.upload(f);state.pics.push({id:r.id,name:f.name.replace(/\.\w+$/,"")});pics();await save("pics")}catch(x){$("status").textContent="Could not upload "+f.name}}e.target.value=""};
+find.oninput=show;$("cat").append(...Object.keys(DATA).map(n=>el("option",n)));
+tick();setInterval(tick,1000);show();cal();
+(async()=>{if(!window.claude){try{state.links=JSON.parse(localStorage.getItem("links"))||state.links}catch(e){}ready=true;show();return}db=await claude.use("db");assets=await claude.use("assets");if(!db)return;
+try{for(const n of Object.keys(state)){const d=await db.doc("site/"+n).get();if(d.exists)state[n]=JSON.parse(d.data().json)}}
+catch(e){$("status").textContent="Could not load your data. Please reload the page.";return}
+ready=!!assets;$("addNote").hidden=$("addLink").hidden=$("ideas").hidden=!ready;show();cal();pics();})();
+
+// Background music made in the browser; style changes every 30 minutes
+(()=>{const STYLES=[
+{name:"jazz",beat:.55,swing:1,lead:"sine",bass:true},
+{name:"sax",beat:.8,lead:"sawtooth",hold:1.7,bass:true},
+{name:"piano",beat:.45,lead:"triangle"},
+{name:"musicbox",beat:.5,lead:"sine",up:12}];
+const CHORDS=[[60,64,67,71],[57,60,64,67],[62,65,69,72],[55,59,62,65]];
+let ac,out,timer,next=0,n=0,started=0;
+function note(m,t,len,type,vol,attack){const o=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter();
+o.type=type;o.frequency.value=440*2**((m-69)/12);f.type="lowpass";f.frequency.value=type==="sawtooth"?1100:3000;
+g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+attack);g.gain.exponentialRampToValueAtTime(.001,t+len);
+if(type==="sawtooth"){const v=ac.createOscillator(),d=ac.createGain();v.frequency.value=5;d.gain.value=4;v.connect(d).connect(o.frequency);v.start(t);v.stop(t+len)}
+o.connect(f).connect(g).connect(out);o.start(t);o.stop(t+len)}
+function plan(){while(next<ac.currentTime+1.5){const s=STYLES[Math.floor((Date.now()-started)/18e5)%STYLES.length],c=CHORDS[Math.floor(n/8)%4],i=n%8,sax=s.name==="sax";
+if(i===0)c.forEach(m=>note(m,next,s.beat*7,"triangle",.035,.08));
+if(s.bass&&i%2===0)note(c[i/2%4]-24,next,s.beat*1.8,"sine",.12,.02);
+if(!sax||i%2===0){const m=s.name==="piano"?c[[0,1,2,3,2,1,2,1][i]]:c[Math.floor(Math.random()*4)];
+note(m+(s.up||(sax?0:12)),next,s.beat*(s.hold||1.6),s.lead,sax?.05:.08,sax?.12:.02)}
+next+=s.swing?s.beat*(i%2?.7:1.3):s.beat;n++}}
+$("girl").onclick=async()=>{if(timer){clearInterval(timer);timer=0;await ac.close();$("girl").setAttribute("aria-pressed","false");return}
+ac=new (window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.8;out.connect(ac.destination);
+await ac.resume();started||=Date.now();next=ac.currentTime+.1;timer=setInterval(plan,500);plan();$("girl").setAttribute("aria-pressed","true")}})();
+
+// Arrange the page as a three-column retro window
+(()=>{const main=document.querySelector("main"),head=document.querySelector("header"),time=document.querySelector(".time");
+const win=el("div");win.className="win";win.innerHTML='<span>🍓 Kieralouisa’s website ♪</span><span aria-hidden="true"><span>←</span><span>⟳</span><span>✕</span></span>';
+const layout=el("div"),side=el("nav"),mid=el("div");layout.className="layout";side.className="side";mid.className="mid";
+side.append(el("h2","Menu"),...Object.keys(state.links).map(n=>el("button",n,()=>{find.value="";show();[...list.querySelectorAll("h2")].find(h=>h.textContent===n)?.scrollIntoView({behavior:"smooth"})})));
+const hi=el("h2","Welcome to my journey ♡");hi.className="bar";
+mid.append(hi,...["today","status","find","list","none","addLink","ideas"].map($));
+layout.append(side,mid,time);main.prepend(win,head,layout);$("mini").open=true})();
+
+// Courses: materials, syllabus, timeline (students can view) and a private student tracker
+(()=>{
+const LEVELS=[...[1,2,3,4,5].map(n=>"Everybody Up "+n),...[1,2,3,4,5,6,7,8,9].map(n=>"Global Success "+n)];
+const FOLDERS=["Textbook","Vocab & Grammar","4 Skills (L-R-W-S)","Unit review","Mini test","Vocabulary list","Audio files","Slides","Games"];
+const TABS=["Materials","Syllabus","Timeline","Student tracker"];
+const ATT=["","On time","Late (excused)","Late","Absent (excused)","Absent"];
+const box=$("courses"),lv=$("lv"),body=$("cbody"),note=$("cnote");
+let cdb=null,owner=false,tab="Materials",data=null,doc="",lesson=0,timer=0,pending=null,turn=0;
+function weeks(){const rows=[];let w=1;const add=(unit,content)=>rows.push({Date:"",Week:"Week "+w++,Unit:unit,Content:content,Grammar:"",Vocab:"",Pronunciation:"","Session 1":"","Session 2":"",done:false});
+for(let u=1;u<=6;u++){["Language","Skills","Review"].forEach(c=>add("Unit "+u,c));if(u===3)add("Review 1","Midterm 1 review")}return rows}
+function blank(){if(tab==="Student tracker")return{names:Array(10).fill(""),lessons:[{date:"",rows:{}}]};
+return{folders:{},syllabus:[1,2,3,4,5,6].map(u=>({Unit:"Unit "+u,Vocabulary:"",Grammar:""})),timeline:weeks()}}
+function path(){const id=LEVELS.indexOf(lv.value);return tab==="Student tracker"?"private/tracker"+id:"site/course"+id}
+async function flush(){clearTimeout(timer);const p=pending;pending=null;if(!p)return;
+try{await cdb.doc(p[0]).set({json:p[1]});note.textContent="Saved."}catch(e){note.textContent="Could not save. Please try again."}}
+function changed(){if(!cdb){note.textContent="Saving only works on the online page.";return}pending=[doc,JSON.stringify(data)];clearTimeout(timer);timer=setTimeout(flush,800)}
+async function open(){const mine=++turn;await flush();doc=path();data=null;lesson=0;body.replaceChildren(el("p","Loading…"));let d=blank();
+if(cdb){try{const s=await cdb.doc(doc).get();if(s.exists)d=JSON.parse(s.data().json)}catch(e){if(mine===turn)body.replaceChildren(el("p","Could not load. Please reload the page."));return}}
+if(mine!==turn)return;data=d;render()}
+function input(val,label,set,type){const i=el("input");i.type=type||"text";i.value=val||"";i.setAttribute("aria-label",label);i.readOnly=!owner;i.oninput=()=>{set(i.value);changed()};return i}
+function table(heads,rows){const wrap=el("div"),t=el("table"),h=el("tr");wrap.className="scroll";h.append(...heads.map(x=>el("th",x)));t.append(h,...rows.map(cells=>{const r=el("tr");r.append(...cells.map(c=>{const td=el("td");td.append(c);return td}));return r}));wrap.append(t);return wrap}
+function button(text,fn){return el("button",text,()=>{fn();changed();render()})}
+function materials(){return FOLDERS.map(f=>{const d=el("details"),items=data.folders[f]||[];d.className="folder";d.open=d.dataset.f===f;d.dataset.f=f;d.append(el("summary","📁 "+f+" ("+items.length+")"));
+items.forEach((x,n)=>{const a=el("a",x[0]);if(x[1].startsWith("https://"))a.href=x[1];a.target="_blank";a.rel="noopener";const r=el("div");r.className="head";r.append(a);
+if(owner)r.append(tools(x[0],v=>{x[0]=v;changed();render(f)},()=>{items.splice(n,1);changed();render(f)},true));d.append(r)});
+if(owner){const t=el("input"),u=el("input"),r=el("div");r.className="row";t.placeholder="Title";u.placeholder="https://... (Drive link)";t.setAttribute("aria-label","Title");u.setAttribute("aria-label","Link");
+r.append(t,u,el("button","Add",()=>{const url=u.value.trim();if(!t.value.trim()||!url.startsWith("https://")){note.textContent="Add a title and a link starting with https://";return}(data.folders[f]||=[]).push([t.value.trim(),url]);changed();render(f)}));d.append(r)}
+return d})}
+function grid(key,cols,done){const rows=data[key],out=[];
+if(done){const n=rows.filter(r=>r.done).length,p=el("progress");p.max=rows.length||1;p.value=n;out.push(el("div","Progress: "+n+"/"+rows.length+" weeks"),p)}
+out.push(table([...cols,...(done?["Done"]:[]),...(owner?[""]:[])],rows.map((r,i)=>{const cells=cols.map(c=>input(r[c],c+" row "+(i+1),v=>r[c]=v));
+if(done){const c=el("input");c.type="checkbox";c.checked=r.done;c.disabled=!owner;c.setAttribute("aria-label","Done row "+(i+1));c.onchange=()=>{r.done=c.checked;changed();render()};cells.push(c)}
+if(owner)cells.push(button("✕",()=>rows.splice(i,1)));return cells})));
+if(owner)out.push(button("Add row",()=>rows.push(Object.fromEntries(cols.map(c=>[c,""])))));return out}
+function tracker(){const L=data.lessons[lesson],sel=el("select");sel.setAttribute("aria-label","Lesson");data.lessons.forEach((l,i)=>{const o=el("option","Lesson "+(i+1)+(l.date?" ("+l.date+")":""));o.value=i;sel.append(o)});sel.value=lesson;sel.onchange=()=>{lesson=+sel.value;render()};
+const top=el("div");top.className="row";top.append(sel,input(L.date,"Lesson date",v=>L.date=v,"date"),button("Add lesson",()=>{data.lessons.push({date:"",rows:{}});lesson=data.lessons.length-1}));
+return[el("p","🔒 Only you can see this."),top,table(["No.","Full name","Attendance","Notes","Classwork (grammar)","Mini test"],data.names.map((name,i)=>{const r=L.rows[i]||={},a=el("select");a.setAttribute("aria-label","Attendance "+(i+1));ATT.forEach(v=>a.append(el("option",v)));a.value=r.att||"";a.onchange=()=>{r.att=a.value;changed()};
+return[String(i+1),input(name,"Name "+(i+1),v=>data.names[i]=v),a,input(r.note,"Notes "+(i+1),v=>r.note=v),input(r.work,"Classwork "+(i+1),v=>r.work=v),input(r.test,"Mini test "+(i+1),v=>r.test=v)]})),button("Add student",()=>data.names.push(""))]}
+function render(openFolder){if(!data)return;const open=openFolder||body.querySelector("details.folder[open]")?.dataset.f;
+body.replaceChildren(...(tab==="Materials"?materials():tab==="Syllabus"?grid("syllabus",["Unit","Vocabulary","Grammar"]):tab==="Timeline"?grid("timeline",["Date","Week","Unit","Content","Grammar","Vocab","Pronunciation","Session 1","Session 2"],true):tracker()));
+if(open)for(const d of body.querySelectorAll("details.folder"))d.open=d.dataset.f===open}
+function tabs(){$("ctabs").replaceChildren(...TABS.filter(t=>owner||t!=="Student tracker").map(t=>{const b=el("button",t,()=>{tab=t;tabs();open()});b.setAttribute("aria-pressed",t===tab);return b}))}
+lv.append(...LEVELS.map(l=>el("option",l)));lv.onchange=open;
+document.querySelector(".bar").after(box);document.querySelector(".side h2").after(el("button","📚 Courses",()=>box.scrollIntoView({behavior:"smooth"})));
+tabs();open();
+(async()=>{if(!window.claude)return;cdb=await claude.use("db");owner=!!(await claude.use("assets"))&&!!cdb;tabs();open()})();
+})();
+
+// Home screen like a search page; Teaching Aids and Courses open only when clicked
+(()=>{const side=document.querySelector(".side"),mid=document.querySelector(".mid"),home=el("div");home.className="home";
+const me=el("img");me.src="girl2.png";me.alt="";me.className="me";
+const form=el("form"),q=el("input");q.type="search";q.placeholder="Search Google…";q.setAttribute("aria-label","Search Google");form.append(q);
+form.onsubmit=e=>{e.preventDefault();if(q.value.trim())window.open("https://www.google.com/search?q="+encodeURIComponent(q.value.trim()),"_blank","noopener")};
+const apps=el("div");apps.className="apps";
+for(const[icon,name,url]of[["i-pinterest.jpg","Pinterest","https://www.pinterest.com/"],["i-youtube.jpg","YouTube","https://www.youtube.com/"],["i-docs.jpg","Docs","https://docs.google.com/document/"],["i-sheets.jpg","Sheets","https://docs.google.com/spreadsheets/"],["i-drive.jpg","Drive","https://drive.google.com/"],["i-meet.jpg","Meet","https://meet.google.com/"],["i-gmail.jpg","Gmail","https://mail.google.com/"],["i-facebook.jpg","Facebook","https://www.facebook.com/"],["i-insta.jpg","Instagram","https://www.instagram.com/"],["i-threads.jpg","Threads","https://www.threads.com/"],["i-canva.jpg","Canva","https://www.canva.com/"],["i-tiktok.jpg","TikTok","https://www.tiktok.com/"]]){
+const a=el("a");a.href=url;a.target="_blank";a.rel="noopener";a.title=name;const pic=el("span",icon);if(icon.endsWith(".jpg")){const i=el("img");i.src=icon;i.alt="";pic.replaceChildren(i)}a.append(pic,el("small",name));apps.append(a)}
+home.append(me,el("h2","Kieralouisa"),form,apps);mid.append(home);
+const subs=el("div");subs.className="subs";
+const items=[["home","🏠 Home"],["aids","🧸 Teaching Aids"],["courses","📚 Courses"]].map(([v,t])=>{const b=el("button",t,()=>go(v));b.dataset.v=v;return b});
+for(const n of Object.keys(state.links))subs.append(el("button",n,()=>{find.value="";show();[...list.querySelectorAll("h2")].find(h=>h.textContent===n)?.scrollIntoView({behavior:"smooth"})}));
+find.placeholder="Search teaching aids";
+function go(v){mid.dataset.view=v;subs.hidden=v!=="aids";for(const b of items)b.setAttribute("aria-pressed",b.dataset.v===v)}
+side.replaceChildren(items[0],items[1],subs,items[2]);go("home")})();
+</script>
+</body>
+</html>
