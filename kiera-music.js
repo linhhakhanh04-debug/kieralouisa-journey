@@ -4,7 +4,8 @@
   let tracks=[],selected=0;
   try{const saved=JSON.parse(localStorage.getItem(keyName)||"null");if(saved){
     tracks=(Array.isArray(saved.tracks)?saved.tracks:[]).filter(x=>x&&(validId.test(x.videoId)||validList.test(x.playlistId)||x.kind==="audio"&&typeof x.fileId==="string")).map(x=>({kind:validId.test(x.videoId)||validList.test(x.playlistId)?"youtube":"audio",videoId:x.videoId,playlistId:x.playlistId,fileId:x.fileId,name:typeof x.name==="string"?x.name.slice(0,120):"Track"}));
-    selected=Math.min(Math.max(0,Math.trunc(Number(saved.selected)||0)),Math.max(0,tracks.length-1));
+    const scope=window.KieraCloudScope;const count=tracks.length;tracks=tracks.filter(t=>t.kind!=="audio"||!scope?.isDeleted(scope.account,"media:"+t.fileId));
+    selected=Math.min(Math.max(0,Math.trunc(Number(saved.selected)||0)),Math.max(0,tracks.length-1));if(count!==tracks.length)localStorage.setItem(keyName,JSON.stringify({...saved,tracks,selected}));
     if(!localStorage.getItem(K.PREF)&&Number.isFinite(saved.volume))K.prefs.music.volume=Math.max(0,Math.min(100,saved.volume));
   }}catch(e){}
   const dock=el("section");dock.id="music-dock";dock.setAttribute("aria-label","Music player");
@@ -78,7 +79,7 @@
     if(!(/^audio\//i.test(f.type)||/\.(mp3|wav|m4a|ogg|flac|aac|opus)$/i.test(f.name)))continue;
     try{const fileId="audio-"+K.id();await K.media.put({id:fileId,kind:"audio",name:f.name,blob:f,type:f.type,size:f.size});tracks.push({kind:"audio",fileId,name:f.name.replace(/\.[^.]+$/,"")});n++}catch(e){say("Could not save "+f.name+".")}
   }if(n){choose(tracks.length-1,false);say(n+" audio file(s) saved. Press Play to listen.")}else if(files.length)say("Choose a playable audio file.");return n}
-  async function deleteTrack(i){if(!tracks[i])return;const item=tracks[i];if(i===selected)stop();tracks.splice(i,1);if(i<selected)selected--;selected=Math.max(0,Math.min(selected,tracks.length-1));if(item.kind==="audio"&&!tracks.some(x=>x.fileId===item.fileId))try{await K.media.remove(item.fileId)}catch(e){}save();refresh();say("Track removed.")}
+  async function deleteTrack(i){if(!tracks[i])return;const item=tracks[i];if(item.kind==="audio"&&!tracks.some((x,j)=>j!==i&&x.fileId===item.fileId))try{await K.media.remove(item.fileId)}catch(e){say("Could not delete audio. Try again.");return}if(i===selected)stop();tracks.splice(i,1);if(i<selected)selected--;selected=Math.max(0,Math.min(selected,tracks.length-1));save();refresh();say("Track removed.")}
   function rename(i,name){if(!tracks[i]||!name.trim())return;tracks[i].name=name.trim().slice(0,100);save();refresh()}
   audio.onplay=audio.onpause=updatePlay;audio.onerror=()=>{if(loadedId)say("This audio file could not be played.")};
   audio.onended=()=>{
@@ -96,4 +97,5 @@
   const size=()=>document.documentElement.style.setProperty("--music-dock-height",Math.ceil(dock.getBoundingClientRect().height)+"px");
   if(typeof ResizeObserver==="function")new ResizeObserver(size).observe(dock);window.addEventListener("resize",size);size();refresh();
 })();
+
 

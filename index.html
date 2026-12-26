@@ -47,7 +47,26 @@
   const idbNames=['kiera-course-files-v1','kiera-personal-media-v1'];
   const nativeOpen=IDBFactory.prototype.open;
   IDBFactory.prototype.open=function(name,...args){return nativeOpen.call(this,account&&idbNames.includes(name)?name+'-'+account:name,...args)};
-  if(account){for(const method of ['put','delete']){const native=IDBObjectStore.prototype[method];IDBObjectStore.prototype[method]=function(...args){const r=native.apply(this,args);if(idbNames.some(n=>this.transaction.db.name===n+'-'+account))this.transaction.addEventListener('complete',()=>window.dispatchEvent(new Event('kiera:cloudlocalchange')),{once:true});return r}}}
+  // Store only deleted file IDs, never a copy of file contents. Explicit deletion
+  // wins over a stale device or old manual backup; new uploads receive fresh IDs.
+  const permanent=key=>typeof key==='string'&&(key.startsWith('course:')||key.startsWith('media:audio-'));
+  const delPrefix=id=>'kiera-deleted-file-v2:'+id+':';
+  const isDeleted=(id,key)=>permanent(key)&&raw.get(delPrefix(id)+key)!==null;
+  const markDeleted=(id,key)=>{if(permanent(key))raw.set(delPrefix(id)+key,'1')};
+  const deletedKeys=id=>listRaw().filter(k=>k.startsWith(delPrefix(id))).map(k=>k.slice(delPrefix(id).length)).filter(permanent);
+  const nativePut=IDBObjectStore.prototype.put,nativeDelete=IDBObjectStore.prototype.delete;
+  for(const method of ['put','delete']){
+    const native=method==='put'?nativePut:nativeDelete;
+    IDBObjectStore.prototype[method]=function(...args){
+      const db=this.transaction.db.name,kind=db===idbNames[0]+(account?'-'+account:'')?'course':db===idbNames[1]+(account?'-'+account:'')?'media':null;
+      const id=method==='put'?args[0]?.id:args[0],key=kind&&typeof id==='string'?kind+':'+id:null;
+      if(key&&method==='delete')markDeleted(account,key);
+      if(key&&method==='put'&&isDeleted(account,key))throw Error('This file was permanently deleted. Add it again as a new upload.');
+      const result=native.apply(this,args);
+      if(kind&&account)this.transaction.addEventListener('complete',()=>window.dispatchEvent(new Event('kiera:cloudlocalchange')),{once:true});
+      return result;
+    }
+  }
   function openDb(name,id){return new Promise((resolve,reject)=>{
     const request=nativeOpen.call(indexedDB,id?name+'-'+id:name,1);
     request.onupgradeneeded=()=>{const db=request.result,course=name===idbNames[0],store=course?'files':'media';if(!db.objectStoreNames.contains(store)){const s=db.createObjectStore(store,{keyPath:'id'});if(course)s.createIndex('level','level')}};
@@ -59,7 +78,7 @@
   }
   window.KieraCloudScope={account,raw,syncKey,localKeys,read:(id,k)=>raw.get(pfx(id)+k),write:(id,k,v)=>v===null?raw.remove(pfx(id)+k):raw.set(pfx(id)+k,v),
     activate:id=>{if(id&&!uuid.test(id))throw Error('Invalid account');if(id)raw.set(marker,id);else raw.remove(marker)},
-    fileList:(kind,id)=>fileOp(kind,id,'readonly',s=>s.getAll()),fileGet:(kind,id,key)=>fileOp(kind,id,'readonly',s=>s.get(key)),filePut:(kind,id,r)=>fileOp(kind,id,'readwrite',s=>s.put(r)),fileDelete:(kind,id,key)=>fileOp(kind,id,'readwrite',s=>s.delete(key))};
+    fileList:(kind,id)=>fileOp(kind,id,'readonly',s=>s.getAll()),fileGet:(kind,id,key)=>fileOp(kind,id,'readonly',s=>s.get(key)),filePut:(kind,id,r)=>fileOp(kind,id,'readwrite',s=>nativePut.call(s,r)),fileDelete:(kind,id,key)=>fileOp(kind,id,'readwrite',s=>nativeDelete.call(s,key)),permanent,isDeleted,markDeleted,deletedKeys};
 })();
 
 </script>
@@ -612,7 +631,7 @@ function materials(){
       r.append(el("button","Download",()=>downloadFile(file)),tools(file.name,async v=>{
         try{await putFile({...file,name:v});await refreshFiles(level,f);status(deviceNote)}catch(e){status("Could not rename this file.")}
       },async()=>{
-        try{await removeFile(file.id);await refreshFiles(level,f);status("File removed from this device.")}catch(e){status("Could not remove this file.")}
+        try{await removeFile(file.id);await refreshFiles(level,f);status("File deleted. Cloud Sync will remove it from your other devices.")}catch(e){status("Could not remove this file.")}
       },true));panel.append(r)
     });
     if(editable){
@@ -878,7 +897,7 @@ side.replaceChildren(items[0],items[1],subs,items[2]);go("home")})();
 })();
 
 </script>
-<script src="kiera-music.js?v=inline-audio-1"></script>
+<script src="kiera-music.js?v=delete-sync-2"></script>
 <script src="kiera-weather.js?v=weather-2"></script>
 <script>
 /* Personal settings, reminders and portable device-local backups. */
@@ -955,7 +974,7 @@ async function exportBackup(files){say(T("Preparing backup…","Đang tạo bả
 const c=files?await K.courseFiles.all():[],m=files?await K.media.all():[];if([...c,...m].reduce((n,r)=>n+(r.blob?.size||0),0)>limit)throw Error(T("Too many files for one backup. Export text & settings instead.","Tệp quá lớn. Hãy xuất văn bản và cài đặt."));const encode=async list=>Promise.all(list.filter(r=>r.blob instanceof Blob).map(async r=>{const {blob,...meta}=r;return {...meta,base64:await dataURL(blob)}}));const payload={format,version:1,created:new Date().toISOString(),storage,courseFiles:await encode(c),media:await encode(m)};const u=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:"application/json"})),a=E("a");a.href=u;a.download="kiera-backup-"+K.stamp()+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);say(T("Backup downloaded. Keep it private.","Đã tải bản sao lưu. Hãy giữ riêng tư."))}catch(e){say(e.message||"Backup failed.")}}
 function decodeRecord(r,kind){if(!r||typeof r.id!=="string"||r.id.length>200||typeof r.base64!=="string"||typeof r.name!=="string")throw Error("Invalid file record");const bytes=atob(r.base64),a=new Uint8Array(bytes.length);for(let i=0;i<bytes.length;i++)a[i]=bytes.charCodeAt(i);const type=typeof r.type==="string"?r.type:"application/octet-stream";if(kind==="media"&&(!["audio","image"].includes(r.kind)||r.kind==="image"&&!/^image\/(jpeg|png|webp|gif|avif)$/i.test(type)))throw Error("Invalid media record");if(kind==="course"&&(typeof r.level!=="string"||typeof r.folder!=="string"))throw Error("Invalid course record");const {base64,...metadata}=r;return {...metadata,blob:new Blob([a],{type}),size:a.length,type}}
 async function importBackup(f){if(!f||f.size>limit*1.5)throw Error(T("Backup is too large.","Bản sao lưu quá lớn."));const b=JSON.parse(await f.text());if(b.format!==format||b.version!==1||!b.storage||typeof b.storage!=="object"||!Array.isArray(b.courseFiles)||!Array.isArray(b.media))throw Error(T("Not a valid Kiera backup.","Tệp sao lưu không hợp lệ."));for(const [k,v] of Object.entries(b.storage)){if(!allowed(k)||typeof v!=="string")throw Error("Invalid storage key");const x=JSON.parse(v);if(!x||typeof x!=="object")throw Error("Invalid storage data")}
-const c=b.courseFiles.map(x=>decodeRecord(x,"course")),m=b.media.map(x=>decodeRecord(x,"media"));if(c.concat(m).reduce((s,x)=>s+x.size,0)>limit)throw Error("Backup is too large.");if(!confirm(T("Restore "+Object.keys(b.storage).length+" data groups and "+(c.length+m.length)+" files? Matching groups will be replaced; other saved groups remain.","Khôi phục "+Object.keys(b.storage).length+" nhóm dữ liệu và "+(c.length+m.length)+" tệp? Nhóm trùng sẽ được thay thế; các nhóm khác giữ nguyên.")))return;
+const scope=window.KieraCloudScope;const c=b.courseFiles.map(x=>decodeRecord(x,"course")).filter(x=>!scope.isDeleted(scope.account,"course:"+x.id)),m=b.media.map(x=>decodeRecord(x,"media")).filter(x=>!scope.isDeleted(scope.account,"media:"+x.id));if(c.concat(m).reduce((s,x)=>s+x.size,0)>limit)throw Error("Backup is too large.");if(!confirm(T("Restore "+Object.keys(b.storage).length+" data groups and "+(c.length+m.length)+" files? Matching groups will be replaced; other saved groups remain.","Khôi phục "+Object.keys(b.storage).length+" nhóm dữ liệu và "+(c.length+m.length)+" tệp? Nhóm trùng sẽ được thay thế; các nhóm khác giữ nguyên.")))return;
 say(T("Restoring backup…","Đang khôi phục…"));const previous={};try{for(const [k,v] of Object.entries(b.storage)){previous[k]=localStorage.getItem(k);localStorage.setItem(k,v)}for(const x of c)await K.courseFiles.put(x);for(const x of m)await K.media.put(x)}catch(e){for(const [k,v] of Object.entries(previous)){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch{}}throw Error(T("Restore stopped; some files may have been imported. Text data was rolled back where possible.","Khôi phục bị dừng; một số tệp có thể đã được nhập. Dữ liệu văn bản được hoàn tác nếu có thể."))}location.reload()}
 function backup(){heading("Data & Backup","Dữ liệu & sao lưu","Make a recovery copy of your planner, course records, settings and uploaded files.","Sao lưu kế hoạch, khóa học, cài đặt và tài liệu đã tải.");content.append(group(B("☁ Cloud Sync",()=>{dialog.close();window.KieraCloud?.open()},"primary")));content.append(group(B(T("Export full backup","Xuất toàn bộ bản sao lưu"),()=>exportBackup(true),"primary"),B(T("Export text & settings","Xuất văn bản & cài đặt"),()=>exportBackup(false))),help(T("Full backup includes selected website data and uploaded course files, avatar, background and local audio (up to 120 MB total).","Bản đầy đủ gồm dữ liệu website, tài liệu khóa học, ảnh đại diện, hình nền và âm thanh (tối đa 120 MB).")),sub(T("Import / Restore","Nhập / Khôi phục")),group(fileChooser(T("Choose a backup JSON file","Chọn tệp sao lưu JSON"),".json,application/json",false,async fs=>{if(fs[0])await importBackup(fs[0])})),help(T("Backups are not encrypted. Keep copies private. Use Cloud Sync for automatic cross-device syncing. Local lock passwords are not exported.","Tệp sao lưu không mã hóa. Giữ riêng tư. Dùng Cloud Sync để tự đồng bộ giữa các thiết bị. Không xuất mật khẩu khóa cục bộ.")))}
 const lockKey="kiera-lock-v1";const lockData=()=>read(lockKey,null);
@@ -1062,7 +1081,7 @@ if(/^(application\/pdf|image\/(png|jpeg|gif|webp|avif)|audio\/[a-z0-9.+-]+|video
 function menu(name,options){const details=E("details","more aid-menu"),sum=E("summary","","⋮"),row=E("div","row");sum.setAttribute("aria-label",T("Options for ","Tùy chọn cho ")+name);details.append(sum,row);options(row,details);return details}
 function confirmDelete(row,fn){let confirmed=false;const b=B(T("Delete","Xóa"),()=>{if(!confirmed){confirmed=true;b.textContent=T("Really delete?","Xóa thật?");return}fn()});row.append(b)}
 async function updateFile(file,patch){try{await store.put({...file,...patch});await refresh();say(T("Changes saved.","Đã lưu thay đổi."))}catch{say(T("Unable to save changes.","Không lưu được thay đổi."))}}
-function fileMenu(file){return menu(fileName(file),(row)=>{row.append(B(T("Download","Tải xuống"),()=>download(file)),B(T("Rename","Đổi tên"),()=>{const n=E("input");n.value=fileName(file);n.setAttribute("aria-label","New file name");row.replaceChildren(n,B(T("Save","Lưu"),()=>{if(n.value.trim())updateFile(file,{title:n.value.trim()})}));n.focus()}),B(T("Move","Di chuyển"),()=>{const s=E("select");for(const g of groups()){const o=E("option","",g);o.value=g;s.append(o)}s.value=file.folder;row.replaceChildren(s,B(T("Move here","Chuyển đến đây"),()=>updateFile(file,{folder:s.value}))) }));confirmDelete(row,async()=>{try{await store.remove(file.id);await refresh();say(T("File removed.","Đã xóa file."))}catch{say(T("Could not remove file.","Không xóa được file."))}})})}
+function fileMenu(file){return menu(fileName(file),(row)=>{row.append(B(T("Download","Tải xuống"),()=>download(file)),B(T("Rename","Đổi tên"),()=>{const n=E("input");n.value=fileName(file);n.setAttribute("aria-label","New file name");row.replaceChildren(n,B(T("Save","Lưu"),()=>{if(n.value.trim())updateFile(file,{title:n.value.trim()})}));n.focus()}),B(T("Move","Di chuyển"),()=>{const s=E("select");for(const g of groups()){const o=E("option","",g);o.value=g;s.append(o)}s.value=file.folder;row.replaceChildren(s,B(T("Move here","Chuyển đến đây"),()=>updateFile(file,{folder:s.value}))) }));confirmDelete(row,async()=>{try{await store.remove(file.id);await refresh();say(T("File deleted. Cloud Sync will remove it from other devices.","Đã xóa file. Cloud Sync sẽ xóa trên các thiết bị khác."))}catch{say(T("Could not remove file.","Không xóa được file."))}})})}
 function linkMenu(x,g){return menu(x[0],row=>{row.append(B(T("Edit link","Sửa link"),()=>{const n=E("input"),u=E("input");n.value=x[0];n.setAttribute("aria-label","Edit link title");u.type="url";u.value=x[1];u.setAttribute("aria-label","Edit link URL");row.replaceChildren(n,u,B(T("Save","Lưu"),()=>{const href=validURL(u.value.trim());if(!n.value.trim()||!href){say(T("Enter a valid title and link.","Nhập tên và link hợp lệ."));return}const old=[...x];x[0]=n.value.trim();x[1]=href;if(!persistLinks()){x[0]=old[0];x[1]=old[1];return}render();say(T("Link updated.","Đã cập nhật link."))}));n.focus()}));confirmDelete(row,()=>{const arr=state.links[g],i=arr.indexOf(x);if(i<0)return;arr.splice(i,1);if(!persistLinks()){arr.splice(i,0,x);return}render();say(T("Link removed.","Đã xóa link."))})})}
 function render(){const query=find.value.trim().toLowerCase();list.replaceChildren();let matches=0;for(const g of groups()){const links=(Array.isArray(state.links[g])?state.links[g]:[]).filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&typeof x[1]==="string"&&(x[0].toLowerCase().includes(query)||x[1].toLowerCase().includes(query)||g.toLowerCase().includes(query)));const files=aidFiles.filter(x=>x.folder===g&&(fileName(x).toLowerCase().includes(query)||x.name.toLowerCase().includes(query)||g.toLowerCase().includes(query))).sort((a,b)=>a.added-b.added);if(query&&!links.length&&!files.length)continue;matches+=links.length+files.length;
 const section=E("section","aid-section"),heading=E("div","aid-heading"),h=E("h2","",g),fileButton=B(T("＋ File","＋ File"),()=>{category(g);if(!busy)chooser.click()}),linkButton=B(T("＋ Link","＋ Link"),()=>{category(g);toggleLinkForm(true);toolbar.scrollIntoView({behavior:"smooth",block:"nearest"})});fileButton.setAttribute("aria-label",T("Upload files to ","Tải file vào ")+g);linkButton.setAttribute("aria-label",T("Add link to ","Thêm link vào ")+g);heading.append(h,fileButton,linkButton);section.append(heading);
@@ -1131,6 +1150,7 @@ function setUI(){now.hidden=!signed();manage.textContent=signed()?T('My account'
 const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof x==='string'?new TextEncoder().encode(x):x))).map(v=>v.toString(16).padStart(2,'0')).join('');
 function canonical(x){if(x===null||typeof x!=='object')return JSON.stringify(x);if(Array.isArray(x))return '['+x.map(y=>canonical(y??null)).join(',')+']';return '{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}'}
 const DELETED='deleted';
+const cleanPrefix='kiera-cloud-deleted-clean-v2:'+account+':';
 async function textRecord(key,raw){if(raw===null)return null;JSON.parse(raw);return {key:'text:'+key,fp:await digest(raw),payload:{value:raw}}}
 async function fileRecord(kind,file){if(!file||!(file.blob instanceof Blob)||typeof file.id!=='string')return null;
   const {blob,...meta}=file,contentHash=await digest(await blob.arrayBuffer()),key=kind+':'+file.id;
@@ -1146,6 +1166,7 @@ function checked(r){if(r.error)throw r.error;return r.data}
 async function cloudRows(){const map=new Map();for(let start=0;;start+=500){const page=checked(await client.from(TABLE).select('record_key,payload,fingerprint,revision').eq('user_id',account).order('record_key',{ascending:true}).range(start,start+499))||[];for(const r of page)map.set(r.record_key,r);if(page.length<500)return map}}
 function activeEditing(){const a=document.activeElement;return !!(a?.matches('input:not([type=button]),textarea,select,[contenteditable=true]')||[...document.querySelectorAll('dialog[open]')].some(d=>d!==dialog))}
 async function push(key,local,remote){
+ if(local&&S.isDeleted(account,key))throw Error(T('File was deleted; syncing deletion next.','File đã xóa; sẽ đồng bộ lệnh xóa.'));
  const fp=local?.fp||DELETED,payload=local?.payload||null;
  if(local?.blob&&remote?.payload?.path!==payload.path){
    // Safari can send an empty multipart body when uploading a File/Blob retrieved
@@ -1162,6 +1183,21 @@ async function push(key,local,remote){
  if(result.error?.code==='23505'||(!result.error&&!result.data?.length))throw Error(T('Another device changed this item. Sync again.','Thiết bị khác vừa thay đổi mục này. Hãy đồng bộ lại.'));
  checked(result);setBase(key,fp);
 }
+// Only after the record is a durable tombstone, remove every stored version
+// under that exact hashed ID. Storage RLS additionally verifies ownership and deletion.
+async function purgeDeleted(key){
+ if(!S.permanent(key)||S.raw.get(cleanPrefix+key)==='1')return;
+ const folder=account+'/'+key.split(':')[0]+'/'+await digest(key);
+ const bucket=client.storage.from(BUCKET);
+ for(let batch=0;batch<100;batch++){
+   const rows=checked(await bucket.list(folder,{limit:100,offset:0}))||[];
+   if(!rows.length){S.raw.set(cleanPrefix+key,'1');return}
+   const paths=rows.filter(x=>typeof x.name==='string'&&/^[a-f0-9]{64}$/.test(x.name)).map(x=>folder+'/'+x.name);
+   if(paths.length!==rows.length||!paths.length)throw Error('Unexpected cloud storage path.');
+   const removed=checked(await bucket.remove(paths));if(!Array.isArray(removed)||!removed.length)throw Error(T('File deletion is waiting for cloud storage.','Đang chờ xóa file khỏi cloud.'));
+ }
+ throw Error('Cloud file cleanup needs another sync.');
+}
 async function pull(key,remote,expected){
  // Verify local content did not change while the network request was in flight.
  const same=async()=>((await localRecord(key))?.fp||DELETED)===expected;
@@ -1174,7 +1210,7 @@ async function pull(key,remote,expected){
    else{const {meta,path,contentHash}=payload;
      if(!meta||meta.id!==id||typeof path!=='string'||!path.startsWith(account+'/'+kind+'/')||typeof meta.name!=='string'||await digest(canonical(payload))!==fp)throw Error('Invalid cloud file.');
      const blob=checked(await client.storage.from(BUCKET).download(path));if(!(blob instanceof Blob)||await digest(await blob.arrayBuffer())!==contentHash)throw Error('Cloud file integrity check failed.');
-     if(!await same())return false;await S.filePut(kind,account,{...meta,blob:new Blob([blob],{type:meta.type||blob.type||'application/octet-stream'})});
+     if(S.isDeleted(account,key)||!await same())return false;await S.filePut(kind,account,{...meta,blob:new Blob([blob],{type:meta.type||blob.type||'application/octet-stream'})});
    }
  }
  setBase(key,fp);return true;
@@ -1188,11 +1224,24 @@ async function sync(manual=false){
  busy(true);say(T('Syncing…','Đang đồng bộ…'));let pulled=false,ok=false,deferred=false;let frozen=[];const freeze=()=>{if(frozen.length)return;frozen=[...document.querySelectorAll('main,#music-dock')].map(x=>[x,x.inert]);for(const [x] of frozen)x.inert=true};
  try{
   const [local,remote]=await Promise.all([collect(),cloudRows()]);
-  const keys=new Set([...local.keys(),...remote.keys(),...Object.keys(base)]);
+  const keys=new Set([...S.deletedKeys(account),...local.keys(),...remote.keys(),...Object.keys(base)]);
   conflicts=[];const failed=[];
   for(const key of keys){
    if(!signed())throw Error('Session changed.');
    const l=local.get(key),r=remote.get(key),lf=l?.fp||DELETED,rf=r?.fingerprint||DELETED,b=baseHash(key);
+   // A deletion is an explicit action, not merely the absence of a record.
+   // Even when the old device had no sync baseline, the deleted ID must never return.
+   if(S.permanent(key)&&(S.isDeleted(account,key)||r?.fingerprint===DELETED)){
+     try{
+       S.markDeleted(account,key);
+       if(l){freeze();await S.fileDelete(key.split(':')[0],account,key.slice(key.indexOf(':')+1));pulled=true}
+       if(!r||r.fingerprint!==DELETED){await push(key,null,r)}
+       else setBase(key,DELETED);
+       choices.delete(key);retryFiles.delete(key);
+       await purgeDeleted(key);
+     }catch(e){failed.push(pretty(key)+': '+errText(e))}
+     continue;
+   }
    if(lf===rf){if(b!==lf)setBase(key,lf);choices.delete(key);retryFiles.delete(key);continue}
    const itemName=(key==='media:avatar'?T('Profile photo','Ảnh đại diện'):key==='media:background'?T('Background image','Hình nền'):l?.payload?.meta?.name||r?.payload?.meta?.name||pretty(key));
    const retry=retryFiles.get(key);
@@ -1201,6 +1250,7 @@ async function sync(manual=false){
    const localChanged=b===null?!!l:lf!==b,remoteChanged=b===null?!!r&&rf!==DELETED:rf!==b;
    let direction=choices.get(key);
    if(direction&&direction.revision!==r?.revision){choices.delete(key);direction=null}
+   if(!l&&r&&S.permanent(key))direction={side:'remote'}; // Missing cache alone is not an explicit delete.
    if(!direction&&localChanged&&remoteChanged){conflicts.push({key,revision:r?.revision,name:l?.payload?.meta?.name||r?.payload?.meta?.name||pretty(key)});continue}
    if(!direction)direction={side:localChanged?'local':'remote'};
    if(direction.side==='local'){
@@ -1242,7 +1292,7 @@ async function importGuest(){
   }
   for(const kind of ['course','media']){
    for(const file of await S.fileList(kind,'')){
-    if(remote.has(kind+':'+file.id)||await S.fileGet(kind,account,file.id)){skipped++;continue}
+    if(S.isDeleted(account,kind+':'+file.id)||remote.has(kind+':'+file.id)||await S.fileGet(kind,account,file.id)){skipped++;continue}
     await S.filePut(kind,account,file);added++;
    }
   }
@@ -1317,4 +1367,5 @@ init();
 </script>
 </body>
 </html>
+
 
