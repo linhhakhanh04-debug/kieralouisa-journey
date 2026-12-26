@@ -1119,14 +1119,14 @@ const manage=B(T('Sign in','Đăng nhập'),()=>{render();dialog.showModal()});b
 const win=document.querySelector('.win'),main=document.querySelector('main');if(win)win.after(bar);else main.prepend(bar);
 const dialog=E('dialog');dialog.id='kiera-cloud-dialog';dialog.setAttribute('aria-label','Cloud Sync');document.body.append(dialog);
 let client=null,session=null,working=false,authBusy=false,conflicts=[],last='',mode=sessionStorage.getItem('kiera-cloud-recovery-v1')?'recovery':'login',base={},reloadPending=false;
-const choices=new Map();
+const choices=new Map(),retryFiles=new Map();
 try{base=JSON.parse(S.raw.get(BASE_KEY)||'{}')||{}}catch{base={}}
 const baseHash=key=>Object.prototype.hasOwnProperty.call(base,key)?base[key]:null;
 function setBase(key,fp){base[key]=fp;S.raw.set(BASE_KEY,JSON.stringify(base))}
 const signed=()=>!!session&&session.user?.id===account&&!!account;
 function say(msg){last=msg;status.textContent=msg;const n=dialog.querySelector('.cloud-notice');if(n)n.textContent=msg}
 function busy(v){working=v;now.disabled=v;dialog.querySelectorAll('[data-sync-action]').forEach(x=>x.disabled=v)}
-function errText(e){const m=String(e?.message||e?.error_description||e?.error||e||'Connection failed.');if(/schema cache|kiera_sync_records|relation .*does not exist|PGRST205|bucket not found/i.test(m))return T('Cloud database setup is not finished. Your data remains on this device.','Cơ sở dữ liệu cloud chưa được thiết lập xong. Dữ liệu vẫn nằm trên thiết bị.');if(/over_email_send_rate_limit|over_request_rate_limit|over_sms_send_rate_limit/i.test(String(e?.code||''))||/rate limit|too many requests/i.test(m)||Number(e?.status)===429)return T('Too many email or authentication requests. Wait before trying again. If you are signed in on another device, use My account → Change password.','Đã vượt giới hạn gửi email hoặc yêu cầu xác thực. Hãy chờ rồi thử lại. Nếu còn đăng nhập ở máy khác, mở Tài khoản → Đổi mật khẩu.');if(/reauthentication_needed|reauthentication_not_valid/i.test(String(e?.code||''))||/reauthentication/i.test(m))return T('Your session needs verification before changing your password. Sign in again or use the password-reset email.','Phiên đăng nhập cần xác minh lại trước khi đổi mật khẩu. Hãy đăng nhập lại hoặc dùng email khôi phục.');if(/(file|object|payload|storage|upload).*(too large|exceed|limit|quota)|maximum allowed size|payload too large|storage quota/i.test(m)||Number(e?.statusCode||e?.status)===413)return T('A file exceeds the storage limit; it is still saved on this device.','Có file vượt giới hạn cloud; file vẫn được lưu trên thiết bị.');return m.slice(0,260)}
+function errText(e){const m=String(e?.message||e?.error_description||e?.error||e||'Connection failed.');if(/no content provided/i.test(m))return T('The cloud received an empty upload. Please try Sync now; the file is still on this device.','Cloud nhận file rỗng. Hãy bấm Đồng bộ ngay; file vẫn còn trên thiết bị.');if(/schema cache|kiera_sync_records|relation .*does not exist|PGRST205|bucket not found/i.test(m))return T('Cloud database setup is not finished. Your data remains on this device.','Cơ sở dữ liệu cloud chưa được thiết lập xong. Dữ liệu vẫn nằm trên thiết bị.');if(/over_email_send_rate_limit|over_request_rate_limit|over_sms_send_rate_limit/i.test(String(e?.code||''))||/rate limit|too many requests/i.test(m)||Number(e?.status)===429)return T('Too many email or authentication requests. Wait before trying again. If you are signed in on another device, use My account → Change password.','Đã vượt giới hạn gửi email hoặc yêu cầu xác thực. Hãy chờ rồi thử lại. Nếu còn đăng nhập ở máy khác, mở Tài khoản → Đổi mật khẩu.');if(/reauthentication_needed|reauthentication_not_valid/i.test(String(e?.code||''))||/reauthentication/i.test(m))return T('Your session needs verification before changing your password. Sign in again or use the password-reset email.','Phiên đăng nhập cần xác minh lại trước khi đổi mật khẩu. Hãy đăng nhập lại hoặc dùng email khôi phục.');if(/(file|object|payload|storage|upload).*(too large|exceed|limit|quota)|maximum allowed size|payload too large|storage quota/i.test(m)||Number(e?.statusCode||e?.status)===413)return T('A file exceeds the storage limit; it is still saved on this device.','Có file vượt giới hạn cloud; file vẫn được lưu trên thiết bị.');return m.slice(0,260)}
 function setUI(){now.hidden=!signed();manage.textContent=signed()?T('My account','Tài khoản'):T('Sign in','Đăng nhập');if(dialog.open)render()}
 const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof x==='string'?new TextEncoder().encode(x):x))).map(v=>v.toString(16).padStart(2,'0')).join('');
 function canonical(x){if(x===null||typeof x!=='object')return JSON.stringify(x);if(Array.isArray(x))return '['+x.map(y=>canonical(y??null)).join(',')+']';return '{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}'}
@@ -1148,7 +1148,12 @@ function activeEditing(){const a=document.activeElement;return !!(a?.matches('in
 async function push(key,local,remote){
  const fp=local?.fp||DELETED,payload=local?.payload||null;
  if(local?.blob&&remote?.payload?.path!==payload.path){
-   const up=await client.storage.from(BUCKET).upload(payload.path,local.blob,{contentType:local.blob.type||'application/octet-stream',upsert:false});
+   // Safari can send an empty multipart body when uploading a File/Blob retrieved
+   // from IndexedDB. Pass the verified bytes directly instead of FormData.
+   const bytes=await local.blob.arrayBuffer();
+   if(bytes.byteLength!==local.blob.size||await digest(bytes)!==payload.contentHash)throw Error(T('File bytes could not be read. Please select the original file again.','Không đọc được nội dung file. Hãy chọn lại file gốc.'));
+   if(bytes.byteLength===0)throw Error(T('An empty file cannot be uploaded. It remains on this device.','Không thể tải file trống. File vẫn còn trên thiết bị.'));
+   const up=await client.storage.from(BUCKET).upload(payload.path,bytes,{contentType:local.blob.type||payload.meta?.type||'application/octet-stream',upsert:false});
    if(up.error&&!/already exists|duplicate/i.test(up.error.message||'')&&String(up.error.statusCode)!=='409')throw up.error;
  }
  const values={user_id:account,record_key:key,payload,fingerprint:fp,revision:crypto.randomUUID(),updated_at:new Date().toISOString()};
@@ -1184,11 +1189,15 @@ async function sync(manual=false){
  try{
   const [local,remote]=await Promise.all([collect(),cloudRows()]);
   const keys=new Set([...local.keys(),...remote.keys(),...Object.keys(base)]);
-  conflicts=[];
+  conflicts=[];const failed=[];
   for(const key of keys){
    if(!signed())throw Error('Session changed.');
    const l=local.get(key),r=remote.get(key),lf=l?.fp||DELETED,rf=r?.fingerprint||DELETED,b=baseHash(key);
-   if(lf===rf){if(b!==lf)setBase(key,lf);choices.delete(key);continue}
+   if(lf===rf){if(b!==lf)setBase(key,lf);choices.delete(key);retryFiles.delete(key);continue}
+   const itemName=(key==='media:avatar'?T('Profile photo','Ảnh đại diện'):key==='media:background'?T('Background image','Hình nền'):l?.payload?.meta?.name||r?.payload?.meta?.name||pretty(key));
+   const retry=retryFiles.get(key);
+   if(!manual&&retry&&retry.fp===lf&&retry.rf===rf&&Date.now()<retry.until){failed.push(itemName+': '+retry.message);continue}
+   try{
    const localChanged=b===null?!!l:lf!==b,remoteChanged=b===null?!!r&&rf!==DELETED:rf!==b;
    let direction=choices.get(key);
    if(direction&&direction.revision!==r?.revision){choices.delete(key);direction=null}
@@ -1196,15 +1205,17 @@ async function sync(manual=false){
    if(!direction)direction={side:localChanged?'local':'remote'};
    if(direction.side==='local'){
      // A newer local edit stays queued for the next pass instead of overwriting it.
-     if(((await localRecord(key))?.fp||DELETED)!==lf)continue;
-     await push(key,l,r);choices.delete(key);
+     if(((await localRecord(key))?.fp||DELETED)!==lf){deferred=true;continue}
+     await push(key,l,r);choices.delete(key);retryFiles.delete(key);
    }else{
      if(!manual&&activeEditing()){deferred=true;continue}
-     freeze();if(await pull(key,r,lf)){pulled=true;choices.delete(key)}
+     freeze();if(await pull(key,r,lf)){pulled=true;choices.delete(key);retryFiles.delete(key)}else deferred=true;
    }
+   }catch(e){const message=errText(e);failed.push(itemName+': '+message);if(!key.startsWith('text:'))retryFiles.set(key,{fp:lf,rf,until:Date.now()+60000,message});}
   }
-  ok=conflicts.length===0&&!deferred;
-  if(conflicts.length)say(T('Sync needs your choice for '+conflicts.length+' item(s). Open My account.','Có '+conflicts.length+' mục bị trùng thay đổi. Mở Tài khoản để chọn.'));
+  ok=conflicts.length===0&&!deferred&&failed.length===0;
+  if(failed.length)say(T('Not fully synced · ','Chưa đồng bộ hết · ')+failed[0]+(failed.length>1?' (+'+(failed.length-1)+')':''));
+  else if(conflicts.length)say(T('Sync needs your choice for '+conflicts.length+' item(s). Open My account.','Có '+conflicts.length+' mục bị trùng thay đổi. Mở Tài khoản để chọn.'));
   else if(deferred)say(T('Local changes saved; cloud updates waiting.','Đã lưu thay đổi; còn dữ liệu cloud đang chờ.'));
   else say(T('Synced · ','Đã đồng bộ · ')+new Date().toLocaleTimeString(K.locale(),{hour:'2-digit',minute:'2-digit'}));
  }catch(e){say(T('Not fully synced · ','Chưa đồng bộ hết · ')+errText(e))}
