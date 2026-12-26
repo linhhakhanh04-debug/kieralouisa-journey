@@ -3,7 +3,8 @@
 const K=window.Kiera,T=K.t;
 const cities={hcm:["Ho Chi Minh City","TP. Hồ Chí Minh",10.82,106.63],hanoi:["Hanoi","Hà Nội",21.03,105.85],danang:["Da Nang","Đà Nẵng",16.05,108.20],dalat:["Da Lat","Đà Lạt",11.94,108.46],cantho:["Can Tho","Cần Thơ",10.04,105.79],hue:["Hue","Huế",16.46,107.59],nhatrang:["Nha Trang","Nha Trang",12.24,109.19],haiphong:["Hai Phong","Hải Phòng",20.84,106.68],tokyo:["Tokyo","Tokyo",35.68,139.69],seoul:["Seoul","Seoul",37.57,126.98],london:["London","London",51.51,-.13],newyork:["New York","New York",40.71,-74.01]};
 const effects={sun:["☀","Sunshine","Nắng nhẹ"],petals:["🍃","Gentle breeze","Gió & cánh hoa"],rain:["🌧","Rain","Mưa"],snow:["❄","Snow","Tuyết"],storm:["⛈","Thunderstorm","Giông"],cloud:["☁","Cloudy","Mây trôi"],night:["☾","Starry night","Đêm sao"],fog:["🌫","Mist","Sương mù"]};
-const weather=()=>K.prefs.weather,clamp=(n,min,max)=>Math.min(max,Math.max(min,Number(n)||0)),rnd=(min,max)=>min+Math.random()*(max-min);
+const defaults={enabled:true,mode:"auto",effect:"petals",city:"hcm",intensity:45,speed:60,wind:true};
+const weather=()=>{if(!K.prefs.weather||typeof K.prefs.weather!=="object")K.prefs.weather={...defaults};return K.prefs.weather},clamp=(n,min,max)=>Math.min(max,Math.max(min,Number(n)||0)),rnd=(min,max)=>min+Math.random()*(max-min);
 const E=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
 const B=(txt,fn,cls)=>{const b=E("button",cls,txt);b.type="button";b.onclick=fn;return b};
 const style=E("style");style.textContent=`
@@ -40,14 +41,14 @@ function cityText(){const loc=activeLocation();return loc?.label||T("Device loca
 function textState(){const p=weather(),mode=p.mode,kind=chosen();if(!p.enabled)return {icon:"☁",title:T("Effects off","Đã tắt hiệu ứng"),detail:T("Weather settings","Cài đặt thời tiết")};
 if(preview&&Date.now()<previewUntil)return {icon:effects[kind][0],title:T(...effects[kind].slice(1)),detail:T("Preview","Xem thử")};
 if(mode==="manual")return {icon:effects[kind][0],title:T(...effects[kind].slice(1)),detail:T("Manual effect","Hiệu ứng tự chọn")};
-if(availability==="loading")return {icon:"☁",title:T("Updating weather…","Đang cập nhật…"),detail:cityText()};
+if(availability==="loading"&&!live)return {icon:"☁",title:T("Updating weather…","Đang cập nhật…"),detail:cityText()};
 if(live){return {icon:effects[kind][0],title:Math.round(Number(live.temperature_2m))+"°C · "+T(...effects[kind].slice(1)),detail:cityText()+" · "+Math.round(Number(live.wind_speed_10m)||0)+" km/h"+(availability==="stale"?T(" · last update"," · dữ liệu cũ"):"")}};
 return {icon:effects[kind][0],title:T("Weather unavailable","Chưa có thời tiết"),detail:availability==="location"?T("Choose a city or use location","Chọn thành phố hoặc dùng vị trí"):T("Using day/night effect","Đang dùng hiệu ứng ngày/đêm")}}
 function updateUI(){const v=textState();badgeIcon.textContent=v.icon;badgeMain.textContent=v.title;badgeSub.textContent=v.detail;badge.setAttribute("aria-label",T("Weather & Effects: ","Thời tiết & hiệu ứng: ")+v.title);settingsUpdate?.(v)}
 function cancelRequest(){requestId++;controller?.abort();controller=null}
 async function fetchWeather(force=false){const p=weather(),loc=activeLocation();if(!p.enabled||p.mode!=="auto"){cancelRequest();availability="idle";updateUI();return}
 if(!loc){cancelRequest();live=null;availability="location";updateUI();requestRender();return}
-if(!force&&liveKey===loc.key&&(availability==="loading"||Date.now()-updated<15*60*1000))return;
+if(!force&&liveKey===loc.key&&(availability==="loading"||Date.now()-updated<(availability==="ready"?15*60*1000:2*60*1000)))return;
 cancelRequest();if(liveKey!==loc.key)live=null;liveKey=loc.key;availability="loading";updateUI();const id=requestId,ctrl=new AbortController();controller=ctrl;const timeout=setTimeout(()=>ctrl.abort(),12000);
 try{const url=new URL("https://api.open-meteo.com/v1/forecast");url.search=new URLSearchParams({latitude:String(loc.lat),longitude:String(loc.lon),current:"temperature_2m,weather_code,is_day,wind_speed_10m,wind_direction_10m",timezone:"auto",wind_speed_unit:"kmh"}).toString();const response=await fetch(url,{signal:ctrl.signal,cache:"no-store"});if(!response.ok)throw Error("Weather API unavailable");const data=await response.json();if(data.error||!data.current||!Number.isFinite(data.current.temperature_2m)||!Number.isFinite(data.current.weather_code))throw Error("Invalid weather response");if(id!==requestId)return;live=data.current;availability="ready";updated=Date.now()}
 catch(e){if(id!==requestId)return;availability=live?"stale":"offline";updated=Date.now()}
