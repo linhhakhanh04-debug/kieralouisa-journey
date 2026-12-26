@@ -3,6 +3,7 @@
   const PREF="kiera-settings-v1",MEDIA_DB="kiera-personal-media-v1";
   const defaults=()=>({
     theme:"system",accent:"pink",font:"charm",background:"pattern",
+    weather:{enabled:true,mode:"auto",effect:"petals",city:"hcm",intensity:45,speed:60,wind:true},
     profile:{name:"",email:"",bio:"",avatar:false},
     dashboard:{order:["tasks","notes","focus","countdown"],hidden:[]},
     notifications:{enabled:true,deadline:true,teaching:true,study:true,task:true,lead:3,browser:false},
