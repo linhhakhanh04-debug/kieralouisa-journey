@@ -339,7 +339,7 @@ body{padding-bottom:var(--music-dock-height,66px)}
 <div id="list"></div>
 <p id="none" hidden>No matches. Try another word.</p>
 <section class="box" id="courses"><h2>📚 Courses</h2><div class="row"><select id="lv" aria-label="Level"></select></div><div class="row" id="ctabs"></div><p id="cnote" role="status"></p><div id="cbody"></div></section>
-<form class="box row" id="addLink" hidden><b>Add a link</b><select id="cat" aria-label="Group"></select><input id="lt" placeholder="Title" required><input id="lu" type="url" placeholder="https://..." required><button>Add</button></form>
+<form class="box row" id="addLink" hidden><b>Add a link</b><select id="legacy-link-cat" aria-label="Group"></select><input id="lt" placeholder="Title" required><input id="lu" type="url" placeholder="https://..." required><button>Add</button></form>
 <div class="box" id="ideas" hidden><h2>💡 Idea for teaching</h2><label>Upload pictures <input id="up" type="file" accept="image/*" multiple></label><div class="grid" id="pics"></div></div>
 </main>
 <script>
@@ -423,9 +423,9 @@ function calendarStep(delta){if(Kiera.prefs.calendar.view==="week"){view=new Dat
 $("prev").onclick=()=>calendarStep(-1);$("nextm").onclick=()=>calendarStep(1);
 $("addNote").onsubmit=e=>{e.preventDefault();const v=$("note").value.trim();if(!v)return;(state.notes[sel]||=[]).push({text:v,category:$("reminder-category")?.value||"personal"});$("note").value="";cal();save("notes");document.dispatchEvent(new CustomEvent("kiera:reminderschange"))};
 $("addLink").onsubmit=e=>{e.preventDefault();const u=$("lu").value.trim();if(!u.startsWith("https://")){$("status").textContent="Links must start with https://";return}
-state.links[$("cat").value].push([$("lt").value.trim(),u]);e.target.reset();show();save("links")};
+state.links[$("legacy-link-cat").value].push([$("lt").value.trim(),u]);e.target.reset();show();save("links")};
 $("up").onchange=async e=>{for(const f of e.target.files){try{const r=await assets.upload(f);state.pics.push({id:r.id,name:f.name.replace(/\.\w+$/,"")});pics();await save("pics")}catch(x){$("status").textContent="Could not upload "+f.name}}e.target.value=""};
-find.oninput=show;$("cat").append(...Object.keys(DATA).map(n=>el("option",n)));
+find.oninput=show;$("legacy-link-cat").append(...Object.keys(DATA).map(n=>el("option",n)));
 tick();setInterval(tick,1000);show();cal();
 (async()=>{if(!window.claude){try{state.links=JSON.parse(localStorage.getItem("links"))||state.links;state.notes=JSON.parse(localStorage.getItem("notes"))||state.notes}catch(e){}ready=true;$("addNote").hidden=false;show();cal();return}db=await claude.use("db");assets=await claude.use("assets");if(!db)return;
 try{for(const n of Object.keys(state)){const d=await db.doc("site/"+n).get();if(d.exists)state[n]=JSON.parse(d.data().json)}}
@@ -488,7 +488,7 @@ async function fileOperation(mode,fn){
 const filesFor=level=>fileOperation("readonly",s=>s.index("level").getAll(level));
 const putFile=record=>fileOperation("readwrite",s=>s.put(record));
 const removeFile=id=>fileOperation("readwrite",s=>s.delete(id));
-Kiera.courseFiles={all:()=>fileOperation("readonly",s=>s.getAll()),put:putFile,db:fileDB};
+Kiera.courseFiles={all:()=>fileOperation("readonly",s=>s.getAll()),list:filesFor,put:putFile,remove:removeFile,db:fileDB};
 function formattedSize(n){return n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB"}
 async function refreshFiles(level,folder){
   if(lv.value!==level||tab!=="Materials"||!data)return;
@@ -831,5 +831,96 @@ side.replaceChildren(items[0],items[1],subs,items[2]);go("home")})();
 <script src="kiera-music.js"></script>
 <script src="kiera-weather.js?v=weather-2"></script>
 <script src="kiera-settings.js?v=weather-2"></script>
+<script>
+/* Teaching Aids: private device-local uploads and links, organized by the existing categories. */
+(()=>{
+const K=window.Kiera,T=K.t,level="__teaching_aids__",store=K.courseFiles;
+const E=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
+const B=(txt,fn,cls)=>{const b=E("button",cls,txt);b.type="button";b.onclick=fn;return b};
+const style=E("style");style.textContent=`
+#aids-toolbar{margin:10px 0 18px;padding:12px;border:2px solid var(--line);border-radius:17px;background:color-mix(in srgb,var(--bg) 34%,var(--card));display:grid;gap:9px}
+#aids-toolbar .aids-actions{display:flex;align-items:end;flex-wrap:wrap;gap:8px}
+#aids-toolbar .aids-group{display:flex;flex:1 1 180px;flex-direction:column;gap:4px;min-width:120px}
+#aids-toolbar .aids-group span{font-size:.84rem;font-weight:700;color:var(--main)}
+#aids-toolbar select,#aids-toolbar input,#list .aid-menu select,#list .aid-menu input{min-width:0;max-width:100%;font:inherit;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:9px;padding:7px 10px}
+#aids-toolbar select{width:100%;height:40px}
+#aids-toolbar button,.aid-heading button,#list .aid-menu button{cursor:pointer!important;min-height:36px;white-space:nowrap}
+#aids-toolbar .aid-primary{background:var(--line);border-color:var(--line);color:var(--ink);font-weight:700;min-height:40px}
+#aids-toolbar .aid-secondary{min-height:40px}
+#aids-toolbar .aid-hint{font:400 .75rem/1.4 system-ui,sans-serif;opacity:.76;margin:0}
+#aids-toolbar .aid-hint:empty{display:none}
+#aids-toolbar.dragging{border-style:dashed;outline:2px solid var(--main)}
+#aids-link-form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;align-items:center;gap:7px}
+#aids-link-form[hidden]{display:none!important}
+#aids-link-form input{width:100%}
+#list .aid-heading{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+#list .aid-heading h2{margin:0;flex:1;min-width:100px}
+#list .aid-heading button{font-size:.85rem;padding:5px 9px;background:var(--card);min-height:32px}
+#list .aid-section{margin:21px 0 24px;min-width:0}
+#list .aid-card{display:block;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:13px 14px;color:var(--ink);white-space:normal;overflow-wrap:anywhere;min-width:0;cursor:pointer!important}
+#list .aid-card:hover,#list .aid-card:focus-visible{border-color:var(--main)}
+#list .aid-card .aid-file-meta{display:block;opacity:.72;font:400 .72rem/1.4 system-ui,sans-serif;margin-top:5px}
+#list .aid-card .aid-file-name{display:block;overflow-wrap:anywhere}
+#list .aid-card .aid-file-icon{margin-right:4px}
+#list .aid-menu{min-width:0}
+#list .aid-menu .row{display:flex;gap:6px;flex-wrap:wrap}
+#list .aid-menu button{font:inherit;font-size:.83rem}
+#list .aid-menu input{width:100%;flex:1 1 130px}
+#list .aid-empty{font:400 .8rem/1.5 system-ui,sans-serif;opacity:.68;margin:8px 0}
+#aid-preview{width:min(1120px,calc(100vw - 24px));height:min(850px,calc(100dvh - 24px));border:2px solid var(--line);border-radius:18px;color:var(--ink);background:var(--card);padding:0;overflow:hidden}
+#aid-preview::backdrop{background:#59283c55;backdrop-filter:blur(2px)}
+#aid-preview .preview-top{display:flex;align-items:center;gap:8px;padding:10px 13px;background:var(--bg);border-bottom:1px solid var(--line)}
+#aid-preview .preview-top strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:1rem}
+#aid-preview .preview-top button{font-size:.85rem;cursor:pointer!important}
+#aid-preview .preview-frame{height:calc(100% - 54px);width:100%;border:0;background:white;display:block}
+@media(max-width:530px){#aids-link-form{grid-template-columns:minmax(0,1fr)}#aids-toolbar .aids-actions button{flex:1}#list .aid-heading button{font-size:.8rem}}
+`;document.head.append(style);
+let aidFiles=[],busy=false;
+const toolbar=E("section");toolbar.id="aids-toolbar";toolbar.setAttribute("aria-label","Add teaching materials");
+const controls=E("div","aids-actions"),groupLabel=E("label","aids-group"),groupTitle=E("span","","Save to"),groupSelect=E("select");groupSelect.setAttribute("aria-label","Teaching aids category");groupLabel.append(groupTitle,groupSelect);
+const chooser=E("input");chooser.type="file";chooser.multiple=true;chooser.hidden=true;chooser.setAttribute("aria-label","Choose teaching aid files");
+const upload=B("＋ Upload files",()=>{if(!busy)chooser.click()},"aid-primary"),linkToggle=B("＋ Add link",()=>toggleLinkForm(),"aid-secondary");
+const form=E("form");form.id="aids-link-form";form.hidden=true;const title=E("input"),url=E("input"),submit=E("button","aid-primary","Save link");
+title.type="text";title.placeholder="Link title";title.required=true;title.setAttribute("aria-label","Link title");url.type="url";url.placeholder="https://…";url.required=true;url.setAttribute("aria-label","Link URL");submit.type="submit";form.append(title,url,submit);
+const msg=E("p","aid-hint");msg.setAttribute("role","status");const hint=E("p","aid-hint","","");controls.append(groupLabel,upload,linkToggle,chooser);toolbar.append(controls,form,hint,msg);find.after(toolbar);
+$("addLink").hidden=true;
+const say=(s)=>{msg.textContent=s||""};
+function groups(){return [...new Set([...Object.keys(state.links),...aidFiles.map(f=>f.folder).filter(x=>typeof x==="string"&&x)])]}
+function fillCategories(){const old=groupSelect.value;groupSelect.replaceChildren(...groups().map(x=>{const o=E("option","",x);o.value=x;return o}));if(groups().includes(old))groupSelect.value=old}
+function category(name){if(groups().includes(name))groupSelect.value=name}
+function toggleLinkForm(force){form.hidden=force===undefined?!form.hidden:!force;linkToggle.setAttribute("aria-expanded",String(!form.hidden));if(!form.hidden)title.focus()}
+function fileName(file){return typeof file.title==="string"&&file.title.trim()?file.title:file.name}
+function size(n){return n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB"}
+const ext=f=>(f.name.split(".").pop()||"FILE").toUpperCase();
+function validURL(v){try{const u=new URL(v);return u.protocol==="https:"||u.protocol==="http:"?u.href:null}catch{return null}}
+function persistLinks(){try{localStorage.setItem("links",JSON.stringify(state.links));return true}catch{say(T("Unable to save links. Check browser storage.","Không lưu được link. Kiểm tra bộ nhớ trình duyệt."));return false}}
+function addLink(){const name=title.value.trim(),href=validURL(url.value.trim()),g=groupSelect.value;if(!name||!href||!g){say(T("Enter a title and a valid website link.","Nhập tên và link website hợp lệ."));return}
+const items=state.links[g]||(state.links[g]=[]);items.push([name,href]);if(!persistLinks()){items.pop();return}title.value="";url.value="";toggleLinkForm(false);find.value="";render();say(T("Link saved on this device.","Đã lưu link trên thiết bị này."))}
+form.onsubmit=e=>{e.preventDefault();addLink()};
+async function refresh(){try{aidFiles=(await store.list(level)).filter(f=>f&&f.blob instanceof Blob&&typeof f.name==="string");fillCategories();render()}catch{say(T("Unable to load files from browser storage.","Không thể đọc file từ trình duyệt."))}}
+async function uploadFiles(files,folder){if(!files.length||busy||!folder)return;busy=true;upload.disabled=true;say(T("Saving files…","Đang lưu file…"));let saved=0,failed=[];try{for(const file of files){try{await store.put({id:"aid-"+K.id(),level,folder,name:file.name,size:file.size,type:file.type||"application/octet-stream",blob:file,added:Date.now()});saved++}catch{failed.push(file.name)}}find.value="";await refresh();say(saved+" "+T("file(s) saved in","file đã được lưu vào")+" "+folder+"."+(failed.length?" "+T("Could not save: ","Không lưu được: ")+failed.join(", "):""))}finally{busy=false;upload.disabled=false}}
+chooser.onchange=()=>{const files=Array.from(chooser.files||[]);chooser.value="";uploadFiles(files,groupSelect.value)};
+toolbar.ondragover=e=>{if(e.dataTransfer?.types.includes("Files")){e.preventDefault();toolbar.classList.add("dragging")}};toolbar.ondragleave=e=>{if(!toolbar.contains(e.relatedTarget))toolbar.classList.remove("dragging")};toolbar.ondrop=e=>{e.preventDefault();toolbar.classList.remove("dragging");uploadFiles(Array.from(e.dataTransfer?.files||[]),groupSelect.value)};
+function download(file){const u=URL.createObjectURL(file.blob),a=E("a");a.href=u;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+const preview=E("dialog");preview.id="aid-preview";preview.setAttribute("aria-label","Teaching material preview");document.body.append(preview);let previewURL="";
+preview.addEventListener("close",()=>{preview.replaceChildren();if(previewURL)URL.revokeObjectURL(previewURL);previewURL=""});
+function openFile(file){const extension=ext(file),type=file.blob.type||file.type||"";if(extension==="HTML"||extension==="HTM"||type==="text/html"){const top=E("div","preview-top"),name=E("strong","",fileName(file)),frame=E("iframe","preview-frame");frame.title=fileName(file);frame.setAttribute("sandbox","allow-scripts allow-forms");frame.referrerPolicy="no-referrer";previewURL=URL.createObjectURL(file.blob.type==="text/html"?file.blob:new Blob([file.blob],{type:"text/html"}));frame.src=previewURL;top.append(name,B(T("Download","Tải xuống"),()=>download(file)),B("×",()=>preview.close()));preview.replaceChildren(top,frame);preview.showModal();return}
+if(/^(application\/pdf|image\/(png|jpeg|gif|webp|avif)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+)$/i.test(type)){const u=URL.createObjectURL(file.blob);window.open(u,"_blank","noopener,noreferrer");setTimeout(()=>URL.revokeObjectURL(u),300000)}else download(file)}
+function menu(name,options){const details=E("details","more aid-menu"),sum=E("summary","","⋮"),row=E("div","row");sum.setAttribute("aria-label",T("Options for ","Tùy chọn cho ")+name);details.append(sum,row);options(row,details);return details}
+function confirmDelete(row,fn){let confirmed=false;const b=B(T("Delete","Xóa"),()=>{if(!confirmed){confirmed=true;b.textContent=T("Really delete?","Xóa thật?");return}fn()});row.append(b)}
+async function updateFile(file,patch){try{await store.put({...file,...patch});await refresh();say(T("Changes saved.","Đã lưu thay đổi."))}catch{say(T("Unable to save changes.","Không lưu được thay đổi."))}}
+function fileMenu(file){return menu(fileName(file),(row)=>{row.append(B(T("Download","Tải xuống"),()=>download(file)),B(T("Rename","Đổi tên"),()=>{const n=E("input");n.value=fileName(file);n.setAttribute("aria-label","New file name");row.replaceChildren(n,B(T("Save","Lưu"),()=>{if(n.value.trim())updateFile(file,{title:n.value.trim()})}));n.focus()}),B(T("Move","Di chuyển"),()=>{const s=E("select");for(const g of groups()){const o=E("option","",g);o.value=g;s.append(o)}s.value=file.folder;row.replaceChildren(s,B(T("Move here","Chuyển đến đây"),()=>updateFile(file,{folder:s.value}))) }));confirmDelete(row,async()=>{try{await store.remove(file.id);await refresh();say(T("File removed.","Đã xóa file."))}catch{say(T("Could not remove file.","Không xóa được file."))}})})}
+function linkMenu(x,g){return menu(x[0],row=>{row.append(B(T("Edit link","Sửa link"),()=>{const n=E("input"),u=E("input");n.value=x[0];n.setAttribute("aria-label","Edit link title");u.type="url";u.value=x[1];u.setAttribute("aria-label","Edit link URL");row.replaceChildren(n,u,B(T("Save","Lưu"),()=>{const href=validURL(u.value.trim());if(!n.value.trim()||!href){say(T("Enter a valid title and link.","Nhập tên và link hợp lệ."));return}const old=[...x];x[0]=n.value.trim();x[1]=href;if(!persistLinks()){x[0]=old[0];x[1]=old[1];return}render();say(T("Link updated.","Đã cập nhật link."))}));n.focus()}));confirmDelete(row,()=>{const arr=state.links[g],i=arr.indexOf(x);if(i<0)return;arr.splice(i,1);if(!persistLinks()){arr.splice(i,0,x);return}render();say(T("Link removed.","Đã xóa link."))})})}
+function render(){const query=find.value.trim().toLowerCase();list.replaceChildren();let matches=0;for(const g of groups()){const links=(Array.isArray(state.links[g])?state.links[g]:[]).filter(x=>Array.isArray(x)&&typeof x[0]==="string"&&typeof x[1]==="string"&&(x[0].toLowerCase().includes(query)||x[1].toLowerCase().includes(query)||g.toLowerCase().includes(query)));const files=aidFiles.filter(x=>x.folder===g&&(fileName(x).toLowerCase().includes(query)||x.name.toLowerCase().includes(query)||g.toLowerCase().includes(query))).sort((a,b)=>a.added-b.added);if(query&&!links.length&&!files.length)continue;matches+=links.length+files.length;
+const section=E("section","aid-section"),heading=E("div","aid-heading"),h=E("h2","",g),fileButton=B(T("＋ File","＋ File"),()=>{category(g);if(!busy)chooser.click()}),linkButton=B(T("＋ Link","＋ Link"),()=>{category(g);toggleLinkForm(true);toolbar.scrollIntoView({behavior:"smooth",block:"nearest"})});fileButton.setAttribute("aria-label",T("Upload files to ","Tải file vào ")+g);linkButton.setAttribute("aria-label",T("Add link to ","Thêm link vào ")+g);heading.append(h,fileButton,linkButton);section.append(heading);
+const cards=E("div","grid");for(const x of links){const a=E("a","",x[0]),href=validURL(x[1]);if(href){a.href=href;a.target="_blank";a.rel="noopener noreferrer"}const c=E("div");c.append(head(a,linkMenu(x,g)));cards.append(c)}
+for(const f of files){const c=E("div"),a=B("",()=>openFile(f),"aid-card"),name=E("span","aid-file-name"),icon=E("span","aid-file-icon","📄");name.append(icon,document.createTextNode(fileName(f)));a.append(name,E("small","aid-file-meta",ext(f)+" · "+size(f.size??f.blob.size)));a.setAttribute("aria-label",T("Open file ","Mở file ")+fileName(f));c.append(head(a,fileMenu(f)));cards.append(c)}
+if(cards.children.length)section.append(cards);else section.append(E("p","aid-empty",T("No materials yet — add a file or link.","Chưa có tài liệu — thêm file hoặc link.")));list.append(section)}
+$("none").hidden=!query||matches>0}
+function translate(){groupTitle.textContent=T("Save to","Lưu vào");groupSelect.setAttribute("aria-label",T("Teaching aids category","Nhóm tài liệu giảng dạy"));upload.textContent=T("＋ Upload files","＋ Tải file");linkToggle.textContent=T("＋ Add link","＋ Thêm link");submit.textContent=T("Save link","Lưu link");title.placeholder=T("Link title","Tên liên kết");hint.textContent=T("Choose a category, then select files or drag them here. Files and links stay on this browser; use Settings → Data & Backup to export them.","Chọn nhóm, tải hoặc kéo thả file vào đây. Dữ liệu lưu trên trình duyệt này; vào Settings → Data & Backup để sao lưu.");find.placeholder=T("Search teaching aids","Tìm tài liệu giảng dạy");render()}
+let initialized=false;show=render;find.oninput=render;fillCategories();translate();refresh();document.addEventListener("kiera:preferences",()=>{const language=K.prefs.region.language;if(translate.last!==language){translate.last=language;translate()}});translate.last=K.prefs.region.language;
+})();
+
+</script>
 </body>
 </html>
