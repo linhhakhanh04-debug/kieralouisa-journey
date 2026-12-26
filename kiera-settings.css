@@ -1,0 +1,100 @@
+/* The settings window uses the site's existing pastel design tokens. */
+:root[data-font="sans"] body,:root[data-font="sans"] :is(h1,h2,header p,.music-brand){font-family:system-ui,sans-serif!important}
+:root[data-font="serif"] body,:root[data-font="serif"] :is(h1,h2,header p,.music-brand){font-family:Georgia,serif!important}
+:root[data-background="plain"] body{background-image:none}
+:root[data-background="custom"] body{background-image:var(--kiera-custom-bg,none);background-size:cover;background-position:center;background-attachment:fixed}
+:root:not([data-palette="pink"]) .win{background:linear-gradient(90deg,var(--bg),var(--card),var(--line));color:var(--main)}
+:root:not([data-palette="pink"]) .dashboard .tasks-card,:root:not([data-palette="pink"]) .dashboard .countdown-card{--surface:color-mix(in srgb,var(--bg) 65%,var(--card));--accent:var(--main);--stroke:var(--line);--shade:var(--bg);--field:var(--card)}
+:root:not([data-palette="pink"]) #music-dock{background:color-mix(in srgb,var(--bg) 90%,var(--card));border-color:var(--line);color:var(--ink)}
+:root:not([data-palette="pink"]) #music-dock :is(button,select,input:not([type=range])){background:var(--card);border-color:var(--line);color:var(--ink)}
+:root:not([data-palette="pink"]) #music-dock .music-play{background:var(--line)}
+[hidden]{display:none!important}
+.dashboard .dash-card[hidden]{display:none!important}
+.home .me.custom-avatar{width:108px;height:108px;object-fit:cover;border-radius:50%;border:3px solid var(--line)}
+.home .personal-greeting{margin:9px 0 14px;font-size:1.05rem;color:var(--main);font-weight:700}
+#mini #cal button.has{background:color-mix(in srgb,var(--event-color,var(--line)) 35%,var(--card));border-color:var(--event-color,var(--line))}
+#mini #cal button.now.has{background-color:color-mix(in srgb,var(--event-color,var(--line)) 20%,var(--card))}
+#mini .reminder-category{width:100%;font:500 .75rem system-ui,sans-serif;padding:5px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:7px}
+#mini .note-type{border-left:3px solid var(--note-color,var(--line));padding-left:5px;text-align:left;font-size:.82rem;overflow-wrap:anywhere}
+#music-dock .music-brand{display:flex}
+#music-dock .music-bar{justify-content:center}
+#music-dock .music-playlist{flex:0 1 230px;max-width:230px}
+#music-dock .music-add{flex:0 1 420px;max-width:420px}
+#music-dock .music-url{flex:1 1 175px;max-width:230px}
+#music-dock .music-name{flex:0 1 108px;max-width:130px;min-width:60px}
+#music-dock .music-add button{padding:6px 10px}
+#music-dock .music-file,#music-dock .music-settings,#music-dock .music-notify{display:flex;align-items:center;gap:6px}
+#music-dock .music-settings{font-family:Charm,system-ui,sans-serif;font-weight:700;font-size:.98rem;background:#fff6fa;margin-left:auto;padding:3px 9px}
+#music-dock .music-settings img{width:25px;height:25px;border-radius:7px;object-fit:cover}
+#music-dock .music-notify{position:relative;padding:6px;font-size:1rem}
+#music-dock .music-notify .notify-badge{font:700 .65rem system-ui,sans-serif;background:var(--main);color:#fff;min-width:17px;height:17px;border-radius:50%;display:grid;place-items:center}
+#music-dock .music-file{padding:7px 8px}
+#music-dock .music-note{font:400 .72rem/1.35 system-ui,sans-serif;color:var(--main)}
+@media(max-width:1080px){#music-dock .music-brand{display:none}#music-dock .music-add{max-width:340px}#music-dock .music-playlist{max-width:180px}}
+@media(max-width:850px){#music-dock .music-bar{flex-wrap:wrap;gap:5px}#music-dock .music-brand{display:none}#music-dock .music-playlist{flex:1 1 104px;max-width:none}#music-dock .music-volume{flex:0 0 70px}#music-dock .music-settings{margin-left:0;order:4}#music-dock .music-file{order:3}#music-dock .music-notify{order:4}#music-dock .music-add{order:5;flex:1 0 100%;max-width:none}#music-dock .music-url{max-width:none;min-width:105px}#music-dock .music-name{max-width:140px;min-width:72px}#music-dock .music-remove{order:3}}
+@media(max-width:400px){#music-dock .music-settings{font-size:.85rem;padding:4px}#music-dock .music-settings img{width:21px;height:21px}#music-dock .music-playlist{min-width:86px}}
+#kiera-settings{position:fixed;width:min(1040px,calc(100vw - 28px));max-width:1040px;height:min(760px,calc(100dvh - 28px));max-height:calc(100dvh - 28px);padding:0;margin:auto;border:2px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 20px 70px #622e5540;overflow:hidden;font:400 .92rem/1.5 system-ui,sans-serif}
+#kiera-settings::backdrop{background:rgba(65,34,52,.40);backdrop-filter:blur(3px)}
+#kiera-settings .settings-shell{display:flex;flex-direction:column;height:100%}
+#kiera-settings .settings-header{display:flex;justify-content:space-between;align-items:center;padding:15px 20px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 75%,var(--card))}
+#kiera-settings .settings-header h2{font:700 1.65rem/1.2 Charm,system-ui,sans-serif;color:var(--main);margin:0;display:flex;gap:9px;align-items:center}
+#kiera-settings .settings-header img{width:40px;height:40px;border-radius:10px}
+#kiera-settings .settings-header p{margin:3px 0 0;font-size:.78rem;opacity:.7}
+#kiera-settings .settings-main{min-height:0;flex:1;display:grid;grid-template-columns:224px minmax(0,1fr);overflow:hidden}
+#kiera-settings .settings-nav{padding:10px;overflow:auto;border-right:1px solid var(--line);background:color-mix(in srgb,var(--bg) 37%,var(--card))}
+#kiera-settings .settings-nav button{display:flex;width:100%;text-align:left;gap:8px;padding:10px;margin:2px 0;border:1px solid transparent;background:transparent;font-weight:500;font-size:.83rem;min-height:42px;align-items:center}
+#kiera-settings .settings-nav button[aria-current="page"]{border-color:var(--line);background:var(--bg);color:var(--main);font-weight:700}
+#kiera-settings .settings-nav .setting-icon{width:23px;text-align:center;flex:0 0 23px;font-size:1rem}
+#kiera-settings .settings-nav button:hover{background:var(--bg)}
+#kiera-settings .settings-content{min-width:0;overflow:auto;padding:22px 26px 32px}
+#kiera-settings .settings-content h3{font:700 1.45rem/1.2 Charm,system-ui,sans-serif;color:var(--main);margin:1px 0 7px}
+#kiera-settings .settings-content h4{font:600 .95rem/1.4 system-ui,sans-serif;color:var(--main);margin:16px 0 8px}
+#kiera-settings .settings-content .settings-description{font-size:.82rem;color:var(--ink);opacity:.73;margin:0 0 20px}
+#kiera-settings .settings-field{display:grid;gap:6px;margin:13px 0;min-width:0}
+#kiera-settings .settings-label{font-weight:600;font-size:.83rem;color:var(--ink)}
+#kiera-settings .settings-field small,#kiera-settings .settings-help{font:400 .78rem/1.45 system-ui,sans-serif;color:var(--ink);opacity:.72}
+#kiera-settings :is(input:not([type=checkbox]):not([type=range]):not([type=color]):not([type=file]),select,textarea){border:1px solid var(--line);background:var(--card);border-radius:9px;color:var(--ink);padding:9px 10px;font:400 .88rem/1.4 system-ui,sans-serif;width:100%;min-width:0;max-width:100%}
+#kiera-settings input[type=color]{width:43px;height:33px;border:1px solid var(--line);border-radius:6px;padding:2px;background:var(--card);cursor:pointer!important}
+#kiera-settings input[type=checkbox]{width:17px;height:17px;accent-color:var(--main);padding:0;margin:0;cursor:pointer!important}
+#kiera-settings input[type=range]{width:100%;accent-color:var(--main);padding:5px 0;cursor:pointer!important}
+#kiera-settings label[for],#kiera-settings input[type=file]{cursor:pointer!important}
+#kiera-settings button{font:600 .83rem/1.35 system-ui,sans-serif;color:var(--ink);border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 12px;cursor:pointer!important}
+#kiera-settings button.primary{background:var(--bg);color:var(--main);font-weight:700;border-color:var(--main)}
+#kiera-settings button.danger{color:#b34867}
+#kiera-settings button:disabled{opacity:.45;cursor:default!important}
+#kiera-settings :is(button,input,select,textarea):focus-visible{outline:2px solid var(--main);outline-offset:1px}
+#kiera-settings .settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px}
+#kiera-settings .settings-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+#kiera-settings .settings-option{display:flex;justify-content:space-between;gap:15px;align-items:center;border-bottom:1px solid var(--line);padding:12px 0}
+#kiera-settings .settings-option>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+#kiera-settings .settings-option .settings-label{display:block}
+#kiera-settings .settings-option .settings-help{display:block}
+#kiera-settings .avatar-preview{width:88px;height:88px;object-fit:cover;border-radius:50%;border:3px solid var(--line)}
+#kiera-settings .background-preview{display:block;width:100%;height:108px;object-fit:cover;border:1px solid var(--line);border-radius:9px}
+#kiera-settings .palette-list{display:flex;gap:9px;flex-wrap:wrap}
+#kiera-settings .palette-choice{display:grid;place-items:center;gap:5px;width:76px;min-height:66px;padding:6px}
+#kiera-settings .palette-choice span{width:30px;height:30px;border:1px solid #9994;border-radius:50%;background:var(--swatch)}
+#kiera-settings .palette-choice[aria-pressed="true"]{outline:2px solid var(--main);color:var(--main);background:var(--bg)}
+#kiera-settings .settings-order-actions{display:flex;gap:3px}
+#kiera-settings .settings-order-actions button{padding:5px 8px}
+#kiera-settings .settings-card{padding:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 27%,var(--card));border-radius:12px;margin:12px 0}
+#kiera-settings .settings-track-list{display:grid;gap:5px}
+#kiera-settings .settings-track{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;border:1px solid var(--line);border-radius:9px;padding:8px}
+#kiera-settings .settings-track strong{font-size:.85rem;overflow-wrap:anywhere}
+#kiera-settings .settings-track small{font-size:.72rem;opacity:.7;display:block}
+#kiera-settings .settings-track button{padding:5px 8px;font-size:.73rem}
+#kiera-settings .settings-note-list{display:grid;gap:5px;margin:10px 0}
+#kiera-settings .settings-notice{display:flex;gap:9px;align-items:center;padding:8px;border:1px solid var(--line);border-left:4px solid var(--notice-color,var(--line));border-radius:9px;font-size:.83rem}
+#kiera-settings .settings-notice>div{flex:1;min-width:0;overflow-wrap:anywhere}
+#kiera-settings .settings-notice small{display:block;font-size:.73rem;opacity:.7}
+#kiera-settings .settings-footer{padding:8px 19px;border-top:1px solid var(--line);font:400 .74rem/1.5 system-ui,sans-serif;color:var(--main);background:var(--card);min-height:34px}
+#kiera-settings .settings-file{display:none!important}
+#kiera-lock{position:fixed;inset:0;z-index:500;display:grid;place-items:center;background:var(--bg);padding:18px}
+#kiera-lock[hidden]{display:none!important}
+#kiera-lock .lock-card{width:min(380px,100%);padding:26px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:22px;box-shadow:0 10px 30px #62334b22;text-align:center}
+#kiera-lock .lock-card img{width:72px;border-radius:14px}
+#kiera-lock .lock-card h2{margin:9px 0;font-size:1.6rem}
+#kiera-lock .lock-card input{width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:1rem system-ui,sans-serif}
+#kiera-lock .lock-card button{margin-top:10px;width:100%;background:var(--bg);font-weight:700}
+#kiera-lock .lock-card p{font:400 .8rem/1.5 system-ui,sans-serif}
+@media(max-width:680px){#kiera-settings{width:calc(100vw - 12px);height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);border-radius:14px}#kiera-settings .settings-header{padding:10px 12px}#kiera-settings .settings-main{display:flex;flex-direction:column}#kiera-settings .settings-nav{display:flex;flex:0 0 auto;max-height:55px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:5px;gap:4px}#kiera-settings .settings-nav button{width:auto;flex:0 0 auto;white-space:nowrap;padding:7px;min-height:35px;font-size:.75rem}#kiera-settings .settings-content{flex:1;padding:15px}#kiera-settings .settings-grid{grid-template-columns:minmax(0,1fr)}#kiera-settings .settings-header h2{font-size:1.4rem}#kiera-settings .settings-header img{width:32px;height:32px}}
