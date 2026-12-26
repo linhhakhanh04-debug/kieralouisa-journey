@@ -13,6 +13,56 @@
   }
 })();
 </script>
+<script>
+/* Isolate account data from the existing guest workspace. Existing device-only data
+   remains in its original keys and databases until the owner explicitly imports it. */
+(()=>{
+  'use strict';
+  const S=localStorage, proto=Storage.prototype;
+  const raw={get:proto.getItem.bind(S),set:proto.setItem.bind(S),remove:proto.removeItem.bind(S),key:proto.key.bind(S),length:Object.getOwnPropertyDescriptor(proto,'length').get.bind(S)};
+  const marker='kiera-cloud-active-v1',uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const candidate=raw.get(marker)||'',account=uuid.test(candidate)?candidate:'';
+  const syncKey=k=>['links','notes','kiera-home-dashboard-v1','kiera-focus-timer-v1','kiera-youtube-dock-v1','kiera-settings-v1','kiera-reminders-v1'].includes(k)||k.startsWith('kiera-course-v1:')||k.startsWith('kiera-timeline:');
+  const scoped=k=>syncKey(k)||['kiera-lock-v1','kiera-notified-v1'].includes(k);
+  const pfx=id=>id?'kiera-account:'+id+':':'';
+  const map=k=>scoped(k)?pfx(account)+k:k;
+  const listRaw=()=>Array.from({length:raw.length()},(_,i)=>raw.key(i)).filter(Boolean);
+  const localKeys=id=>listRaw().filter(k=>k.startsWith(pfx(id))&&syncKey(k.slice(pfx(id).length))).map(k=>k.slice(pfx(id).length));
+  const virtualKeys=()=>listRaw().flatMap(k=>{
+    if(k.startsWith('kiera-account:'))return account&&k.startsWith(pfx(account))?[k.slice(pfx(account).length)]:[];
+    if(account&&scoped(k))return [];
+    return [k];
+  });
+  if(account){
+    const get=proto.getItem,set=proto.setItem,remove=proto.removeItem,key=proto.key,clear=proto.clear,ld=Object.getOwnPropertyDescriptor(proto,'length');
+    proto.getItem=function(k){return get.call(this,this===S?map(String(k)):k)};
+    proto.setItem=function(k,v){if(this!==S)return set.call(this,k,v);const r=set.call(this,map(String(k)),v);if(syncKey(String(k)))window.dispatchEvent(new Event('kiera:cloudlocalchange'));return r};
+    proto.removeItem=function(k){const r=remove.call(this,this===S?map(String(k)):k);if(this===S&&syncKey(String(k)))window.dispatchEvent(new Event('kiera:cloudlocalchange'));return r};
+    proto.key=function(i){return this===S?(virtualKeys()[Number(i)]??null):key.call(this,i)};
+    Object.defineProperty(proto,'length',{...ld,get:function(){return this===S?virtualKeys().length:ld.get.call(this)}});
+    // A clear from the application must not erase another account or the guest workspace.
+    proto.clear=function(){if(this!==S)return clear.call(this);for(const k of virtualKeys().filter(scoped))raw.remove(map(k))};
+  }
+  // Existing modules use the standard IndexedDB interface. Scope just these two DB names.
+  const idbNames=['kiera-course-files-v1','kiera-personal-media-v1'];
+  const nativeOpen=IDBFactory.prototype.open;
+  IDBFactory.prototype.open=function(name,...args){return nativeOpen.call(this,account&&idbNames.includes(name)?name+'-'+account:name,...args)};
+  if(account){for(const method of ['put','delete']){const native=IDBObjectStore.prototype[method];IDBObjectStore.prototype[method]=function(...args){const r=native.apply(this,args);if(idbNames.some(n=>this.transaction.db.name===n+'-'+account))this.transaction.addEventListener('complete',()=>window.dispatchEvent(new Event('kiera:cloudlocalchange')),{once:true});return r}}}
+  function openDb(name,id){return new Promise((resolve,reject)=>{
+    const request=nativeOpen.call(indexedDB,id?name+'-'+id:name,1);
+    request.onupgradeneeded=()=>{const db=request.result,course=name===idbNames[0],store=course?'files':'media';if(!db.objectStoreNames.contains(store)){const s=db.createObjectStore(store,{keyPath:'id'});if(course)s.createIndex('level','level')}};
+    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);request.onblocked=()=>reject(new Error('Storage is blocked.'));
+  })}
+  async function fileOp(kind,id,mode,fn){
+    const course=kind==='course',db=await openDb(idbNames[course?0:1],id);
+    return new Promise((resolve,reject)=>{let request;try{const tx=db.transaction(course?'files':'media',mode);request=fn(tx.objectStore(course?'files':'media'));tx.oncomplete=()=>{db.close();resolve(request.result)};tx.onabort=tx.onerror=()=>{db.close();reject(tx.error||request.error||new Error('File storage failed.'))}}catch(e){db.close();reject(e)}});
+  }
+  window.KieraCloudScope={account,raw,syncKey,localKeys,read:(id,k)=>raw.get(pfx(id)+k),write:(id,k,v)=>v===null?raw.remove(pfx(id)+k):raw.set(pfx(id)+k,v),
+    activate:id=>{if(id&&!uuid.test(id))throw Error('Invalid account');if(id)raw.set(marker,id);else raw.remove(marker)},
+    fileList:(kind,id)=>fileOp(kind,id,'readonly',s=>s.getAll()),fileGet:(kind,id,key)=>fileOp(kind,id,'readonly',s=>s.get(key)),filePut:(kind,id,r)=>fileOp(kind,id,'readwrite',s=>s.put(r)),fileDelete:(kind,id,key)=>fileOp(kind,id,'readwrite',s=>s.delete(key))};
+})();
+
+</script>
 <title>Kieralouisa Journey</title>
 <link rel="icon" type="image/png" href="kiera-logo.png">
 <link rel="apple-touch-icon" href="kiera-logo.png">
@@ -830,7 +880,110 @@ side.replaceChildren(items[0],items[1],subs,items[2]);go("home")})();
 </script>
 <script src="kiera-music.js"></script>
 <script src="kiera-weather.js?v=weather-2"></script>
-<script src="kiera-settings.js?v=weather-2"></script>
+<script>
+/* Personal settings, reminders and portable device-local backups. */
+(()=>{
+const K=window.Kiera,P=K.prefs,T=K.t,read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key)||"null")??fallback}catch{return fallback}},write=(key,v)=>{localStorage.setItem(key,JSON.stringify(v))};
+const E=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!=null)n.textContent=txt;return n};
+const B=(txt,fn,cls)=>{const b=E("button",cls,txt);b.type="button";b.onclick=fn;return b};
+const group=(...items)=>{const n=E("div","settings-actions");n.append(...items);return n};
+const grid=(...items)=>{const n=E("div","settings-grid");n.append(...items);return n};
+const help=text=>E("p","settings-help",text),sub=text=>E("h4","",text);
+const cats={deadline:["Deadline","Hạn chót"],teaching:["Teaching","Lịch dạy"],study:["Study","Lịch học"],task:["Tasks","Công việc"],personal:["Personal","Cá nhân"]};
+const widgets={tasks:["Today's To-do List","Việc cần làm hôm nay"],notes:["Quick Notes","Ghi chú nhanh"],focus:["Focus Timer","Đồng hồ tập trung"],countdown:["Countdown","Đếm ngược"]};
+const sections=[
+["profile","♡","My Profile","Hồ sơ cá nhân"],["appearance","✿","Appearance","Giao diện"],["weather","☁","Weather & Effects","Thời tiết & hiệu ứng"],["dashboard","▦","Dashboard Customization","Tùy chỉnh Home"],["notifications","♧","Notifications","Thông báo"],["music","♪","Music Preferences","Cài đặt âm nhạc"],["region","◎","Language & Region","Ngôn ngữ & khu vực"],["calendar","▦","Calendar Preferences","Cài đặt lịch"],["backup","⇩","Data & Backup","Dữ liệu & sao lưu"],["privacy","⚿","Privacy & Security","Riêng tư & bảo mật"],["personal","✦","Personalization","Cá nhân hóa"],["reset","↺","Reset Settings","Khôi phục cài đặt"]];
+let current="profile";
+const dialog=E("dialog");dialog.id="kiera-settings";dialog.setAttribute("aria-labelledby","settings-title");
+const shell=E("div","settings-shell"),header=E("div","settings-header"),title=E("h2","","Settings");title.id="settings-title";
+const logo=E("img");logo.src="settings-icon.webp";logo.alt="";
+const titleText=E("span","","Settings");title.replaceChildren(logo,titleText);
+const headText=E("div");headText.append(title);
+const close=B("×",()=>dialog.close());close.setAttribute("aria-label","Close settings");
+header.append(headText,close);
+const main=E("div","settings-main"),nav=E("nav","settings-nav"),content=E("section","settings-content"),status=E("div","settings-footer");status.setAttribute("role","status");main.append(nav,content);shell.append(header,main,status);dialog.append(shell);document.body.append(dialog);
+const say=s=>status.textContent=s;
+const save=()=>{const ok=K.save();say(ok?T("Saved on this device.","Đã lưu trên thiết bị này."):T("Unable to save on this device.","Không thể lưu trên thiết bị này."));return ok};
+function field(label,input,note){const l=E("label","settings-field");l.append(E("span","settings-label",label),input);if(note)l.append(E("small","",note));return l}
+function input(type,value,fn,placeholder=""){const n=E(type==="textarea"?"textarea":"input");if(type!=="textarea")n.type=type;else n.rows=4;n.value=value??"";n.placeholder=placeholder;n.oninput=()=>fn?.(n.value);return n}
+function edit(label,obj,key,type="text",note){return field(label,input(type,obj[key],v=>{obj[key]=v;save()}),note)}
+function picker(value,options,fn){const n=E("select");for(const x of options){const o=E("option","",x[1]);o.value=x[0];n.append(o)}n.value=String(value);n.onchange=()=>fn(n.value);return n}
+function choose(label,obj,key,options,note,after){return field(label,picker(obj[key],options,v=>{obj[key]=v;save();after?.()}),note)}
+function toggle(label,checked,fn,note){const row=E("label","settings-option"),copy=E("span");copy.append(E("span","settings-label",label));if(note)copy.append(E("small","settings-help",note));const n=E("input");n.type="checkbox";n.checked=!!checked;n.onchange=()=>fn(n.checked);row.append(copy,n);return row}
+function flip(label,obj,key,note){return toggle(label,obj[key],v=>{obj[key]=v;save()},note)}
+function heading(en,vi,a,b){content.append(E("h3","",T(en,vi)),E("p","settings-description",T(a,b)))}
+function fileChooser(label,accept,multiple,fn){const n=E("input","settings-file");n.type="file";n.accept=accept;n.multiple=multiple;n.onchange=async()=>{try{await fn(Array.from(n.files||[]))}catch(e){say(e.message||T("Unable to read file.","Không thể đọc tệp."))}finally{n.value=""}};const wrap=E("span");wrap.append(B(label,()=>n.click()),n);return wrap}
+const photoURLs={};async function photo(id){if(photoURLs[id])return photoURLs[id];const f=await K.media.get(id);if(f?.blob)photoURLs[id]=URL.createObjectURL(f.blob);return photoURLs[id]||""}
+function dropURL(id){if(photoURLs[id])URL.revokeObjectURL(photoURLs[id]);delete photoURLs[id]}
+async function putPhoto(id,file){if(!file||!/^image\/(jpeg|png|webp|gif|avif)$/i.test(file.type)||file.size>10*1024*1024)throw Error(T("Choose a JPG, PNG, WebP or GIF under 10 MB.","Chọn ảnh JPG, PNG, WebP hoặc GIF dưới 10 MB."));await K.media.put({id,kind:"image",name:file.name,type:file.type,size:file.size,blob:file});dropURL(id)}
+async function applyPhotos(){try{const img=document.querySelector(".home .me");if(img){const url=P.profile.avatar?await photo("avatar"):"";img.src=url||"girl2.png";img.classList.toggle("custom-avatar",!!url)}
+const bg=P.background==="custom"?await photo("background"):"";if(bg)document.documentElement.style.setProperty("--kiera-custom-bg",'url("'+bg+'")');else document.documentElement.style.removeProperty("--kiera-custom-bg")}catch{}}
+function profile(){heading("My Profile","Hồ sơ cá nhân","Your personal information is private to your cloud account when signed in, or stays on this browser when signed out.","Thông tin cá nhân chỉ thuộc tài khoản cloud khi đăng nhập, hoặc lưu trên trình duyệt khi chưa đăng nhập.");const avatar=E("img","avatar-preview");avatar.alt=T("Profile picture","Ảnh đại diện");avatar.src="girl2.png";if(P.profile.avatar)photo("avatar").then(u=>{if(u)avatar.src=u}).catch(()=>{});content.append(avatar,group(fileChooser(T("Upload photo","Tải ảnh lên"),"image/png,image/jpeg,image/webp,image/gif,image/avif",false,async fs=>{if(!fs[0])return;await putPhoto("avatar",fs[0]);P.profile.avatar=true;save();applyPhotos();render()}),B(T("Remove photo","Bỏ ảnh"),async()=>{await K.media.remove("avatar");dropURL("avatar");P.profile.avatar=false;save();applyPhotos();render()})),edit(T("Full name","Họ và tên"),P.profile,"name"),edit("Email",P.profile,"email","email"),edit(T("About me","Thông tin cá nhân"),P.profile,"bio","textarea"))}
+function appearance(){heading("Appearance","Giao diện","Make this little space feel like you.","Tùy chỉnh không gian theo phong cách của bà.");const themes=[["system",T("System default","Theo thiết bị")],["light",T("Light","Sáng")],["dark",T("Dark","Tối")]];
+content.append(grid(choose(T("Theme","Chế độ màu"),P,"theme",themes),choose(T("Font","Phông chữ"),P,"font",[["charm","Charm"],["sans","Sans serif"],["serif","Georgia"]])));const palette=E("div","palette-list");for(const [id,c] of Object.entries(K.palettes)){const b=B("",()=>{P.accent=id;save();render()},"palette-choice");const sw=E("span");sw.style.setProperty("--swatch",c.line);b.append(sw,E("small","",id[0].toUpperCase()+id.slice(1)));b.setAttribute("aria-pressed",String(P.accent===id));palette.append(b)}content.append(sub(T("Accent color","Màu chủ đạo")),palette,choose(T("Background","Hình nền"),P,"background",[["pattern",T("Polka dots","Chấm bi")],["plain",T("Solid color","Màu trơn")],["custom",T("Custom image","Ảnh tùy chỉnh")]],null,()=>{applyPhotos();render()}));
+const prev=E("img","background-preview");prev.alt=T("Custom background","Hình nền tùy chỉnh");prev.hidden=true;photo("background").then(u=>{if(u){prev.src=u;prev.hidden=false}}).catch(()=>{});content.append(prev,group(fileChooser(T("Upload background","Tải hình nền"),"image/png,image/jpeg,image/webp,image/gif,image/avif",false,async fs=>{if(!fs[0])return;await putPhoto("background",fs[0]);P.background="custom";save();applyPhotos();render()}),B(T("Remove custom image","Bỏ ảnh tùy chỉnh"),async()=>{await K.media.remove("background");dropURL("background");P.background="pattern";save();applyPhotos();render()})))}
+const widgetOrder=()=>[...new Set([...P.dashboard.order.filter(x=>Object.hasOwn(widgets,x)),...Object.keys(widgets)])];
+function dashboard(){heading("Dashboard Customization","Tùy chỉnh Home","Show, hide or change the order of your Home widgets. Your content is not deleted.","Ẩn, hiện và sắp xếp các mục Home. Không xóa nội dung đã nhập.");const order=widgetOrder();order.forEach((id,i)=>{const row=E("div","settings-option"),label=E("span");label.append(E("span","settings-label",T(...widgets[id])));const check=E("input");check.type="checkbox";check.checked=!P.dashboard.hidden.includes(id);check.setAttribute("aria-label",T("Show ","Hiện ")+T(...widgets[id]));check.onchange=()=>{P.dashboard.hidden=check.checked?P.dashboard.hidden.filter(x=>x!==id):[...new Set([...P.dashboard.hidden,id])];save()};const move=d=>{const a=widgetOrder();[a[i],a[i+d]]=[a[i+d],a[i]];P.dashboard.order=a;save();render()};const up=B("↑",()=>move(-1)),down=B("↓",()=>move(1));up.disabled=i===0;down.disabled=i===order.length-1;up.title=T("Move up","Đưa lên");down.title=T("Move down","Đưa xuống");const buttons=E("span","settings-order-actions");buttons.append(up,down);row.append(label,check,buttons);content.append(row)})}
+const remKey="kiera-reminders-v1",reminders=()=>read(remKey,[]),dateOptions=()=>Object.entries(cats).map(([id,label])=>[id,T(...label)]);
+function iso(s){const m=String(s||"").match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);return m?m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0"):""}
+function upcoming(){if(!P.notifications.enabled)return[];const today=K.stamp(),p=K.parts(),now=p.hour+":"+p.minute,all=[];
+const push=(id,text,date,category,time="",custom=false)=>{date=iso(date);if(!date||!text||(category!=="personal"&&!P.notifications[category]))return;const days=(Date.parse(date+"T00:00:00Z")-Date.parse(today+"T00:00:00Z"))/86400000;if(days>=0&&days<=P.notifications.lead)all.push({id,text,date,category,time,custom,days,due:days===0&&(!time||time<=now)})};
+for(const r of reminders())push(r.id,r.text,r.date,r.category,r.time,true);
+for(const [d,items] of Object.entries(read("notes",{})))if(Array.isArray(items))items.forEach((n,i)=>push("calendar-"+d+"-"+i,typeof n==="string"?n:n.text,d,n.category||"personal"));
+const planner=read("kiera-home-dashboard-v1",{});for(const x of planner.events||[])push("event-"+x.id,x.name,x.date,"deadline");for(const x of planner.tasks?.[today]||[])if(!x.done)push("task-"+x.id,x.text,today,"task");
+for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k?.startsWith("kiera-course-v1:"))continue;const data=read(k,{});for(const [j,x] of (data.timeline||[]).entries())if(!x.done)push(k+"-"+j,k.slice(16)+" · "+(x.Content||x.Week||"Lesson"),x.Date,"teaching");for(const [j,x] of (data.lessons||[]).entries())push(k+"-lesson-"+j,k.slice(16)+" · Lesson "+(j+1),x.date,"teaching")}
+return all.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))}
+function checkNotifications(){try{const list=upcoming();K.music.notifyCount(list.length);if(P.notifications.browser&&typeof Notification!=="undefined"&&Notification.permission==="granted"){const today=K.stamp(),sent=read("kiera-notified-v1",{});for(const r of list){const k=today+"|"+r.id;if(r.due&&!sent[k]){try{new Notification("Kieralouisa journey",{body:r.text,icon:"settings-icon.webp"});sent[k]=true}catch{}}}write("kiera-notified-v1",Object.fromEntries(Object.entries(sent).filter(([k])=>k.startsWith(today))))}}catch{}}
+function notifications(){heading("Notifications","Thông báo","See reminders from your calendar, courses and Home. Browser alerts work while this site is open.","Nhắc từ lịch, khóa học và Home. Thông báo trình duyệt hoạt động khi trang đang mở.");
+const prefs=P.notifications;content.append(flip(T("Enable reminders","Bật lời nhắc"),prefs,"enabled"),...["deadline","teaching","study","task"].map(k=>flip(T(...cats[k]),prefs,k)),field(T("Remind me in advance","Nhắc trước"),picker(prefs.lead,[[0,T("On the day","Trong ngày")],[1,T("1 day","1 ngày")],[3,T("3 days","3 ngày")],[7,T("7 days","7 ngày")]],v=>{prefs.lead=+v;save();render()})),toggle(T("Browser notifications","Thông báo trình duyệt"),prefs.browser,async v=>{if(!v){prefs.browser=false;save();return}if(typeof Notification==="undefined"){say(T("This browser does not support notifications.","Trình duyệt không hỗ trợ thông báo."));render();return}try{prefs.browser=(await Notification.requestPermission())==="granted";save();render();if(!prefs.browser)say(T("Notification permission was not granted.","Chưa cấp quyền thông báo."))}catch{render()}},T("Requires permission; no notifications when the site is closed.","Cần cấp quyền; không báo khi đóng trang.")));
+const form=E("form","settings-card"),name=input("text","",null,T("Reminder name","Nội dung nhắc")),date=input("date",K.stamp()),time=input("time",""),cat=picker("study",dateOptions(),()=>{});name.required=date.required=true;const add=E("button","primary",T("+ Add reminder","+ Thêm lời nhắc"));add.type="submit";form.append(field(T("New reminder","Lời nhắc mới"),name),grid(field(T("Date","Ngày"),date),field(T("Time (optional)","Giờ (tùy chọn)"),time)),field(T("Category","Phân loại"),cat),add);
+form.onsubmit=e=>{e.preventDefault();if(!name.value.trim()||!date.value)return;write(remKey,[...reminders(),{id:K.id(),text:name.value.trim(),date:date.value,time:time.value,category:cat.value}]);checkNotifications();render()};content.append(form,sub(T("Upcoming reminders","Lời nhắc sắp tới")));const list=E("div","settings-note-list");const all=upcoming();if(!all.length)list.append(help(T("No upcoming reminders.","Không có lời nhắc sắp tới.")));for(const r of all){const row=E("div","settings-notice"),d=E("div");row.style.setProperty("--notice-color",P.calendar.colors[r.category]||P.calendar.colors.personal);d.append(E("strong","",r.text),E("small","",r.date+" "+r.time+" · "+T(...(cats[r.category]||cats.personal))));row.append(d);if(r.custom)row.append(B("×",()=>{write(remKey,reminders().filter(x=>x.id!==r.id));checkNotifications();render()}));list.append(row)}
+content.append(list,sub(T("All custom reminders","Tất cả lời nhắc đã thêm")));for(const r of reminders()){const row=E("div","settings-option");row.append(E("span","",r.text+" · "+r.date+" "+r.time),B(T("Delete","Xóa"),()=>{write(remKey,reminders().filter(x=>x.id!==r.id));checkNotifications();render()}));content.append(row)}}
+function music(){heading("Music Preferences","Cài đặt âm nhạc","Save YouTube links or audio from your device. YouTube opens in its own tab; local files play here.","Lưu link YouTube hoặc âm thanh trên thiết bị. YouTube mở tab riêng; file âm thanh phát tại đây.");
+const volume=input("range",P.music.volume,v=>{P.music.volume=+v;save();volumeText.textContent=v+"%"});volume.min=0;volume.max=100;const volumeText=E("span","",P.music.volume+"%");content.append(field(T("Default volume (local audio)","Âm lượng mặc định (file âm thanh)"),volume),volumeText,choose(T("Playback mode (local audio)","Chế độ phát (file âm thanh)"),P.music,"mode",[["sequential",T("Sequential","Phát tuần tự")],["repeat-one",T("Repeat one","Lặp một bài")],["repeat-all",T("Repeat all","Lặp danh sách")],["shuffle",T("Shuffle","Ngẫu nhiên")]]),sub(T("Playlist","Danh sách phát")));
+const form=E("form","settings-card"),url=input("url","",null,"https://youtu.be/…"),name=input("text","",null,T("Optional track name","Tên bài (tùy chọn)"));url.required=true;const add=E("button","primary",T("+ Add YouTube link","+ Thêm link YouTube"));add.type="submit";form.append(field(T("YouTube link","Link YouTube"),url),field(T("Name","Tên"),name),add);form.onsubmit=e=>{e.preventDefault();if(K.music.addYouTube(url.value,name.value)){say(T("Link saved.","Đã lưu liên kết."));render()}else say(T("Enter a valid YouTube video or playlist link.","Nhập link video hoặc playlist YouTube hợp lệ."))};
+content.append(form,group(fileChooser(T("+ Add audio files","+ Thêm file âm thanh"),"audio/*,.mp3,.wav,.m4a,.ogg,.flac,.aac,.opus",true,async fs=>{const count=await K.music.addAudio(fs);say(count?T("Audio files saved.","Đã lưu file âm thanh."):T("No playable audio files.","Không có file âm thanh hợp lệ."));render()})));
+const list=E("div","settings-track-list");if(!K.music.tracks.length)list.append(help(T("Your playlist is empty.","Danh sách phát đang trống.")));K.music.tracks.forEach((x,i)=>{const row=E("div","settings-track"),d=E("div"),n=input("text",x.name);n.setAttribute("aria-label",T("Track name","Tên bài"));n.onchange=()=>K.music.rename(i,n.value);d.append(n,E("small","",x.kind==="youtube"?"YouTube":T("Local audio","File âm thanh")));row.append(d,B(T("Select","Chọn"),()=>{K.music.choose(i,false);say(T("Selected in the music bar.","Đã chọn trên thanh nhạc."))}),B("×",async()=>{if(confirm(T("Remove this track?","Xóa bài này khỏi danh sách?"))){await K.music.deleteTrack(i);render()}}));list.append(row)});content.append(list)}
+function region(){heading("Language & Region","Ngôn ngữ & khu vực","Change settings labels, dashboard headings, clock and calendar formats. Course data stays as entered.","Đổi ngôn ngữ cài đặt, tiêu đề Home, đồng hồ và lịch. Nội dung khóa học giữ nguyên.");
+const zones=[["device",T("Device time zone","Theo thiết bị")],...Array.from(new Set(["Asia/Ho_Chi_Minh","Asia/Bangkok","Asia/Singapore","Asia/Tokyo","Asia/Seoul","Europe/London","America/New_York","America/Los_Angeles","Australia/Sydney","UTC",...(Intl.supportedValuesOf?Intl.supportedValuesOf("timeZone"):[])])).map(z=>[z,z])];content.append(choose(T("Language","Ngôn ngữ"),P.region,"language",[["en","English"],["vi","Tiếng Việt"]],null,()=>{renderNav();render()}),choose(T("Time zone","Múi giờ"),P.region,"timezone",zones),grid(choose(T("Date format","Định dạng ngày"),P.region,"dateFormat",[["dd/mm/yyyy","DD/MM/YYYY"],["mm/dd/yyyy","MM/DD/YYYY"],["yyyy-mm-dd","YYYY-MM-DD"]]),choose(T("Time format","Định dạng giờ"),P.region,"timeFormat",[["24",T("24-hour","24 giờ")],["12",T("12-hour","12 giờ")]])))}
+function calendar(){heading("Calendar Preferences","Cài đặt lịch","Choose a calendar layout and colors for each type of reminder.","Chọn bố cục và màu cho từng loại lời nhắc.");content.append(grid(choose(T("Start week on","Ngày đầu tuần"),P.calendar,"start",[["monday",T("Monday","Thứ Hai")],["sunday",T("Sunday","Chủ Nhật")]]),choose(T("Default view","Chế độ xem mặc định"),P.calendar,"view",[["month",T("Month","Tháng")],["week",T("Week","Tuần")]])),sub(T("Category colors","Màu phân loại")));for(const [key,label] of Object.entries(cats)){const row=E("label","settings-option"),color=input("color",P.calendar.colors[key],v=>{P.calendar.colors[key]=v;save()});row.append(E("span","settings-label",T(...label)),color);content.append(row)}}
+function personal(){heading("Personalization","Cá nhân hóa","Create a greeting and a quote for your own space.","Tạo lời chào và câu nói truyền cảm hứng riêng.");content.append(edit(T("Greeting","Lời chào"),P.personal,"greeting","text",T("Example: Welcome back","Ví dụ: Chào mừng trở lại")),edit(T("Nickname","Biệt danh"),P.personal,"nickname"),edit(T("Your quote","Câu quote của bà"),P.personal,"quote","textarea"),flip(T("Daily quote","Quote mỗi ngày"),P.personal,"daily",T("Rotate a short motivational quote every day.","Tự đổi câu động lực mỗi ngày.")))}
+const allowed=k=>["links","notes","kiera-home-dashboard-v1","kiera-focus-timer-v1","kiera-youtube-dock-v1",K.PREF,remKey].includes(k)||k.startsWith("kiera-course-v1:")||k.startsWith("kiera-timeline:");
+const format="kieralouisa-journey-backup",limit=120*1024*1024;
+const dataURL=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(String(r.result).split(",")[1]);r.onerror=()=>reject(r.error);r.readAsDataURL(blob)});
+async function exportBackup(files){say(T("Preparing backup…","Đang tạo bản sao lưu…"));try{const storage={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(allowed(k))storage[k]=localStorage.getItem(k)}
+const c=files?await K.courseFiles.all():[],m=files?await K.media.all():[];if([...c,...m].reduce((n,r)=>n+(r.blob?.size||0),0)>limit)throw Error(T("Too many files for one backup. Export text & settings instead.","Tệp quá lớn. Hãy xuất văn bản và cài đặt."));const encode=async list=>Promise.all(list.filter(r=>r.blob instanceof Blob).map(async r=>{const {blob,...meta}=r;return {...meta,base64:await dataURL(blob)}}));const payload={format,version:1,created:new Date().toISOString(),storage,courseFiles:await encode(c),media:await encode(m)};const u=URL.createObjectURL(new Blob([JSON.stringify(payload)],{type:"application/json"})),a=E("a");a.href=u;a.download="kiera-backup-"+K.stamp()+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);say(T("Backup downloaded. Keep it private.","Đã tải bản sao lưu. Hãy giữ riêng tư."))}catch(e){say(e.message||"Backup failed.")}}
+function decodeRecord(r,kind){if(!r||typeof r.id!=="string"||r.id.length>200||typeof r.base64!=="string"||typeof r.name!=="string")throw Error("Invalid file record");const bytes=atob(r.base64),a=new Uint8Array(bytes.length);for(let i=0;i<bytes.length;i++)a[i]=bytes.charCodeAt(i);const type=typeof r.type==="string"?r.type:"application/octet-stream";if(kind==="media"&&(!["audio","image"].includes(r.kind)||r.kind==="image"&&!/^image\/(jpeg|png|webp|gif|avif)$/i.test(type)))throw Error("Invalid media record");if(kind==="course"&&(typeof r.level!=="string"||typeof r.folder!=="string"))throw Error("Invalid course record");const {base64,...metadata}=r;return {...metadata,blob:new Blob([a],{type}),size:a.length,type}}
+async function importBackup(f){if(!f||f.size>limit*1.5)throw Error(T("Backup is too large.","Bản sao lưu quá lớn."));const b=JSON.parse(await f.text());if(b.format!==format||b.version!==1||!b.storage||typeof b.storage!=="object"||!Array.isArray(b.courseFiles)||!Array.isArray(b.media))throw Error(T("Not a valid Kiera backup.","Tệp sao lưu không hợp lệ."));for(const [k,v] of Object.entries(b.storage)){if(!allowed(k)||typeof v!=="string")throw Error("Invalid storage key");const x=JSON.parse(v);if(!x||typeof x!=="object")throw Error("Invalid storage data")}
+const c=b.courseFiles.map(x=>decodeRecord(x,"course")),m=b.media.map(x=>decodeRecord(x,"media"));if(c.concat(m).reduce((s,x)=>s+x.size,0)>limit)throw Error("Backup is too large.");if(!confirm(T("Restore "+Object.keys(b.storage).length+" data groups and "+(c.length+m.length)+" files? Matching groups will be replaced; other saved groups remain.","Khôi phục "+Object.keys(b.storage).length+" nhóm dữ liệu và "+(c.length+m.length)+" tệp? Nhóm trùng sẽ được thay thế; các nhóm khác giữ nguyên.")))return;
+say(T("Restoring backup…","Đang khôi phục…"));const previous={};try{for(const [k,v] of Object.entries(b.storage)){previous[k]=localStorage.getItem(k);localStorage.setItem(k,v)}for(const x of c)await K.courseFiles.put(x);for(const x of m)await K.media.put(x)}catch(e){for(const [k,v] of Object.entries(previous)){try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch{}}throw Error(T("Restore stopped; some files may have been imported. Text data was rolled back where possible.","Khôi phục bị dừng; một số tệp có thể đã được nhập. Dữ liệu văn bản được hoàn tác nếu có thể."))}location.reload()}
+function backup(){heading("Data & Backup","Dữ liệu & sao lưu","Make a recovery copy of your planner, course records, settings and uploaded files.","Sao lưu kế hoạch, khóa học, cài đặt và tài liệu đã tải.");content.append(group(B("☁ Cloud Sync",()=>{dialog.close();window.KieraCloud?.open()},"primary")));content.append(group(B(T("Export full backup","Xuất toàn bộ bản sao lưu"),()=>exportBackup(true),"primary"),B(T("Export text & settings","Xuất văn bản & cài đặt"),()=>exportBackup(false))),help(T("Full backup includes selected website data and uploaded course files, avatar, background and local audio (up to 120 MB total).","Bản đầy đủ gồm dữ liệu website, tài liệu khóa học, ảnh đại diện, hình nền và âm thanh (tối đa 120 MB).")),sub(T("Import / Restore","Nhập / Khôi phục")),group(fileChooser(T("Choose a backup JSON file","Chọn tệp sao lưu JSON"),".json,application/json",false,async fs=>{if(fs[0])await importBackup(fs[0])})),help(T("Backups are not encrypted. Keep copies private. Use Cloud Sync for automatic cross-device syncing. Local lock passwords are not exported.","Tệp sao lưu không mã hóa. Giữ riêng tư. Dùng Cloud Sync để tự đồng bộ giữa các thiết bị. Không xuất mật khẩu khóa cục bộ.")))}
+const lockKey="kiera-lock-v1";const lockData=()=>read(lockKey,null);
+const hex=a=>Array.from(new Uint8Array(a),b=>b.toString(16).padStart(2,"0")).join(""),unhex=s=>Uint8Array.from(s.match(/../g)||[],x=>parseInt(x,16));
+async function hash(password,salt){const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(password),"PBKDF2",false,["deriveBits"]);return hex(await crypto.subtle.deriveBits({name:"PBKDF2",salt:unhex(salt),iterations:100000,hash:"SHA-256"},key,256))}
+async function matches(p){const d=lockData();return !!d&&await hash(p,d.salt)===d.hash}
+const lock=E("div");lock.id="kiera-lock";lock.hidden=true;lock.setAttribute("role","dialog");lock.setAttribute("aria-modal","true");document.body.append(lock);
+function lockNow(){if(!lockData())return;K.music.stop();dialog.close();lock.hidden=false;document.querySelector("main").inert=true;document.querySelector("#music-dock").inert=true;document.body.style.overflow="hidden";const card=E("form","lock-card"),img=E("img");img.src="settings-icon.webp";img.alt="";const password=input("password","");password.autocomplete="current-password";password.required=true;password.placeholder=T("Local password","Mật khẩu cục bộ");const message=E("p",""),submit=E("button","",T("Unlock","Mở khóa"));submit.type="submit";card.append(img,E("h2","","Kieralouisa journey"),help(T("This screen is locked on this device.","Màn hình đã khóa trên thiết bị này.")),password,submit,message);card.onsubmit=async e=>{e.preventDefault();try{if(await matches(password.value)){lock.hidden=true;lock.replaceChildren();document.querySelector("main").inert=false;document.querySelector("#music-dock").inert=false;document.body.style.overflow=""}else{message.textContent=T("Incorrect password.","Mật khẩu không đúng.");password.value="";password.focus()}}catch{message.textContent=T("Unable to unlock.","Không thể mở khóa.")}};lock.replaceChildren(card);password.focus()}
+function privacy(){heading("Privacy & Security","Riêng tư & bảo mật","Sign in through Cloud Sync to keep your account data private. The optional local screen lock protects only this browser, not server access.","Đăng nhập bằng Cloud Sync để dữ liệu riêng tư theo tài khoản. Khóa màn hình tùy chọn chỉ khóa trình duyệt này, không bảo vệ quyền truy cập cloud.");content.append(group(B("☁ Cloud Sync",()=>{dialog.close();window.KieraCloud?.open()},"primary")));
+const d=lockData();content.append(help(T("Anyone with the website link can view the public website. Your personal entries are stored locally, but someone with access to your browser storage can read them. Avoid storing sensitive data.","Ai có link cũng xem được trang công khai. Dữ liệu cá nhân lưu cục bộ, nhưng người có quyền truy cập bộ nhớ trình duyệt có thể đọc. Không lưu thông tin nhạy cảm.")));const old=input("password",""),pw=input("password",""),again=input("password","");old.autocomplete="current-password";pw.autocomplete=again.autocomplete="new-password";
+if(d)content.append(field(T("Current local password","Mật khẩu hiện tại"),old));content.append(field(T("New local password (6+ characters)","Mật khẩu mới (ít nhất 6 ký tự)"),pw),field(T("Confirm password","Xác nhận mật khẩu"),again),group(B(d?T("Change local password","Đổi mật khẩu cục bộ"):T("Set local password","Đặt mật khẩu cục bộ"),async()=>{try{if(pw.value.length<6||pw.value!==again.value){say(T("Passwords must match and have at least 6 characters.","Mật khẩu phải trùng và từ 6 ký tự."));return}if(d&&!await matches(old.value)){say(T("Current password is incorrect.","Mật khẩu hiện tại không đúng."));return}const salt=hex(crypto.getRandomValues(new Uint8Array(16)));write(lockKey,{salt,hash:await hash(pw.value,salt),auto:!!d?.auto});render();say(T("Local password saved.","Đã lưu mật khẩu cục bộ."))}catch{say(T("Unable to set screen lock.","Không thể đặt khóa màn hình."))}},"primary")));
+if(d){content.append(toggle(T("Lock on page reload","Khóa khi tải lại trang"),d.auto,v=>{write(lockKey,{...lockData(),auto:v})}),group(B(T("Lock now","Khóa ngay"),lockNow),B(T("Disable lock","Tắt khóa"),async()=>{try{if(!await matches(old.value)){say(T("Enter your current password first.","Nhập mật khẩu hiện tại trước."));return}localStorage.removeItem(lockKey);render();say(T("Local lock disabled.","Đã tắt khóa cục bộ."))}catch{say("Unable to disable lock.")}},"danger")))}}
+function reset(){heading("Reset Settings","Khôi phục cài đặt","Restore default appearance, dashboard, notifications, music, regional and calendar preferences. Keep all personal content.","Khôi phục giao diện, Home, thông báo, nhạc, khu vực và lịch về mặc định. Giữ nguyên nội dung cá nhân.");content.append(help(T("Your profile, notes, course materials, tasks, music playlist, uploaded files, personal text and local password will not be deleted.","Hồ sơ, ghi chú, tài liệu, công việc, danh sách nhạc, tệp tải lên, nội dung cá nhân và mật khẩu cục bộ không bị xóa.")),group(B(T("Reset preferences","Khôi phục cài đặt"),()=>{if(!confirm(T("Reset preferences without deleting your data?","Khôi phục cài đặt mà không xóa dữ liệu?")))return;const fresh=K.defaults();for(const key of ["theme","accent","font","background","dashboard","notifications","music","region","calendar","weather"])P[key]=fresh[key];P.personal.daily=false;save();applyPhotos();renderNav();render()},"primary")))}
+const renderers={profile,appearance,weather:()=>K.weather.render(content,say),dashboard,notifications,music,region,calendar,backup,privacy,personal,reset};
+function renderNav(){titleText.textContent=T("Settings","Cài đặt");nav.replaceChildren(...sections.map(([id,icon,en,vi])=>{const b=B("",()=>{current=id;renderNav();render();content.scrollTop=0});b.append(E("span","setting-icon",icon),E("span","",T(en,vi)));if(id===current)b.setAttribute("aria-current","page");return b}))}
+function render(){content.replaceChildren();try{renderers[current]()}catch(e){console.error("Settings:",e);content.append(help(T("This section could not load. Try refreshing the page.","Không thể mở mục này. Thử tải lại trang.")))}}
+K.openSettings=(id)=>{if(id&&renderers[id])current=id;renderNav();render();say(T("Changes save automatically on this device.","Thay đổi tự lưu trên thiết bị này."));if(!dialog.open)dialog.showModal()};
+function applyDashboard(){const host=document.querySelector(".dashboard .dash-grid");if(!host)return;for(const id of widgetOrder()){const card=host.querySelector("."+id+"-card");if(card){card.hidden=P.dashboard.hidden.includes(id);host.append(card)}}}
+const quotes=["Small steps count.","Make room for a fresh start.","Progress is enough today.","A little focus goes a long way.","You are building something good.","Rest is part of the journey.","Show up for yourself today."];
+function applyPersonal(){const home=document.querySelector(".home"),brand=home?.querySelector(".brand-wordmark");if(brand){let g=home.querySelector(".personal-greeting");if(!g){g=E("p","personal-greeting");brand.after(g)}const name=P.personal.nickname||P.profile.name;g.textContent=[P.personal.greeting||(name?T("Welcome back","Chào mừng trở lại"):""),name].filter(Boolean).join(", ");g.hidden=!g.textContent}const q=document.querySelector("header p em");if(q){const idx=Math.floor(Date.parse(K.stamp()+"T00:00:00Z")/86400000)%quotes.length;q.textContent="“"+(P.personal.daily?quotes[idx]:P.personal.quote||"Hard work, pays off")+"”"}}
+function applyLanguage(){for(const [id,labels] of Object.entries(widgets)){const h=document.querySelector("."+id+"-card .dash-head h2");if(h)h.textContent=T(...labels)}const items={home:["🏠 Home","🏠 Trang chủ"],aids:["📚 Teaching Aids","📚 Tài liệu giảng dạy"],courses:["📚 Courses","📚 Khóa học"]};for(const [id,labels] of Object.entries(items)){const b=document.querySelector(".side button[data-v='"+id+"']");if(b)b.textContent=T(...labels)}const form=document.getElementById("addNote");if(form){let cat=document.getElementById("reminder-category");const v=cat?.value||"personal";if(!cat){cat=E("select","reminder-category");cat.id="reminder-category";form.prepend(cat)}cat.replaceChildren(...dateOptions().map(([id,label])=>{const o=E("option","",label);o.value=id;return o}));cat.value=v;const btn=form.querySelector("button");if(btn)btn.textContent=T("Add reminder","Thêm lời nhắc");document.getElementById("note").placeholder=T("What to remember","Nội dung cần nhớ")}}
+let regionSig="",calendarSig="",dashSig="",photoSig="",lang="";
+function apply(){K.appearance();const d=JSON.stringify(P.dashboard);if(d!==dashSig){dashSig=d;applyDashboard()}const s=P.profile.avatar+"|"+P.background;if(s!==photoSig){photoSig=s;applyPhotos()}applyPersonal();if(lang!==P.region.language){lang=P.region.language;applyLanguage()}const r=JSON.stringify(P.region),c=JSON.stringify(P.calendar);if(r!==regionSig||c!==calendarSig){if(r!==regionSig&&regionSig){view=K.localDate();sel=key(view)}regionSig=r;calendarSig=c;tick();cal()}checkNotifications()}
+document.addEventListener("kiera:preferences",apply);document.addEventListener("kiera:reminderschange",checkNotifications);document.addEventListener("kiera:musicchange",()=>{if(dialog.open&&current==="music")render()});apply();setInterval(()=>{checkNotifications();applyPersonal()},30000);
+if(lockData()?.auto)lockNow();
+})();
+
+</script>
 <script>
 /* Teaching Aids: private device-local uploads and links, organized by the existing categories. */
 (()=>{
@@ -919,6 +1072,235 @@ if(cards.children.length)section.append(cards);else section.append(E("p","aid-em
 $("none").hidden=!query||matches>0}
 function translate(){groupTitle.textContent=T("Save to","Lưu vào");groupSelect.setAttribute("aria-label",T("Teaching aids category","Nhóm tài liệu giảng dạy"));upload.textContent=T("＋ Upload files","＋ Tải file");linkToggle.textContent=T("＋ Add link","＋ Thêm link");submit.textContent=T("Save link","Lưu link");title.placeholder=T("Link title","Tên liên kết");hint.textContent=T("Choose a category, then select files or drag them here. Files and links stay on this browser; use Settings → Data & Backup to export them.","Chọn nhóm, tải hoặc kéo thả file vào đây. Dữ liệu lưu trên trình duyệt này; vào Settings → Data & Backup để sao lưu.");find.placeholder=T("Search teaching aids","Tìm tài liệu giảng dạy");render()}
 let initialized=false;show=render;find.oninput=render;fillCategories();translate();refresh();document.addEventListener("kiera:preferences",()=>{const language=K.prefs.region.language;if(translate.last!==language){translate.last=language;translate()}});translate.last=K.prefs.region.language;
+})();
+
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0"></script>
+<script>
+/* Account-based cloud sync. Database RLS and a private bucket enforce ownership.
+   A publishable key is intentionally appropriate for browser use; never add a service key. */
+(()=>{
+'use strict';
+const S=window.KieraCloudScope,K=window.Kiera;
+const URL='https://zbtdwtlutjpftgsgdcfj.supabase.co',KEY='sb_publishable_vZm1t4nhq5eZTE8JdgHbug_Ri9uOnZt';
+const SITE='https://linhhakhanh04-debug.github.io/kieralouisa-journey/';
+const TABLE='kiera_sync_records',BUCKET='kiera-private-files',SESSION_KEY='kiera-supabase-session-v1',BASE_KEY='kiera-cloud-base-v1:'+S.account;
+const account=S.account, T=(a,b)=>K.t(a,b);
+const E=(tag,cls,txt)=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;return x};
+const B=(txt,fn,cls)=>{const x=E('button',cls,txt);x.type='button';x.onclick=fn;return x};
+const style=E('style');style.textContent=`
+#kiera-cloud-bar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:8px 12px;margin:8px 0;border:2px solid var(--line);border-radius:15px;background:var(--card);color:var(--ink);font:inherit}
+#kiera-cloud-bar button{padding:5px 11px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+#kiera-cloud-bar .cloud-state{flex:1;min-width:130px;font-size:.82em;overflow-wrap:anywhere}
+#kiera-cloud-bar .cloud-account{font-weight:bold;color:var(--main)}
+#kiera-cloud-dialog{border:2px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);padding:0;width:min(500px,93vw);max-height:86vh;overflow:auto;font:inherit;box-shadow:0 16px 64px #51233c35}
+#kiera-cloud-dialog::backdrop{background:#28182080}
+#kiera-cloud-dialog .cloud-inner{padding:19px;display:grid;gap:12px}
+#kiera-cloud-dialog .cloud-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#kiera-cloud-dialog h2,#kiera-cloud-dialog p{margin:0}
+#kiera-cloud-dialog h2{color:var(--main);font-size:1.35em}
+#kiera-cloud-dialog form{display:grid;gap:11px}
+#kiera-cloud-dialog label{display:grid;gap:4px;font-size:.9em}
+#kiera-cloud-dialog input{width:100%;min-width:0;font:inherit;padding:9px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
+#kiera-cloud-dialog button{font:inherit;color:var(--ink);border:1.5px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 11px;cursor:pointer}
+#kiera-cloud-dialog button.primary{background:var(--main);color:white;border-color:var(--main)}
+#kiera-cloud-dialog button:disabled,#kiera-cloud-bar button:disabled{opacity:.5;cursor:wait}
+#kiera-cloud-dialog .cloud-help{font-size:.84em;line-height:1.5;opacity:.84}
+#kiera-cloud-dialog .cloud-notice{font-size:.86em;line-height:1.5;color:var(--main);overflow-wrap:anywhere}
+#kiera-cloud-dialog .cloud-conflict{border:1px solid var(--line);border-radius:11px;display:grid;gap:7px;padding:10px}
+#kiera-cloud-dialog .cloud-actions{display:flex;flex-wrap:wrap;gap:8px}
+#kiera-cloud-dialog .cloud-account-label{overflow-wrap:anywhere}
+@media(max-width:520px){#kiera-cloud-bar{padding:7px 10px}#kiera-cloud-bar button{font-size:.83em}}
+`;document.head.append(style);
+const bar=E('section');bar.id='kiera-cloud-bar';bar.setAttribute('aria-label','Cloud Sync');
+const label=E('span','cloud-account','☁ Cloud Sync'),status=E('span','cloud-state');status.setAttribute('role','status');status.textContent=T('Checking connection…','Đang kiểm tra kết nối…');
+const now=B(T('Sync now','Đồng bộ ngay'),()=>sync(true));now.hidden=true;
+const manage=B(T('Sign in','Đăng nhập'),()=>{render();dialog.showModal()});bar.append(label,status,now,manage);
+const win=document.querySelector('.win'),main=document.querySelector('main');if(win)win.after(bar);else main.prepend(bar);
+const dialog=E('dialog');dialog.id='kiera-cloud-dialog';dialog.setAttribute('aria-label','Cloud Sync');document.body.append(dialog);
+let client=null,session=null,working=false,authBusy=false,conflicts=[],last='',mode=sessionStorage.getItem('kiera-cloud-recovery-v1')?'recovery':'login',base={},reloadPending=false;
+const choices=new Map();
+try{base=JSON.parse(S.raw.get(BASE_KEY)||'{}')||{}}catch{base={}}
+const baseHash=key=>Object.prototype.hasOwnProperty.call(base,key)?base[key]:null;
+function setBase(key,fp){base[key]=fp;S.raw.set(BASE_KEY,JSON.stringify(base))}
+const signed=()=>!!session&&session.user?.id===account&&!!account;
+function say(msg){last=msg;status.textContent=msg;const n=dialog.querySelector('.cloud-notice');if(n)n.textContent=msg}
+function busy(v){working=v;now.disabled=v;dialog.querySelectorAll('[data-sync-action]').forEach(x=>x.disabled=v)}
+function errText(e){const m=String(e?.message||e?.error_description||e?.error||e||'Connection failed.');if(/schema cache|kiera_sync_records|relation .*does not exist|PGRST205|bucket not found/i.test(m))return T('Cloud database setup is not finished. Your data remains on this device.','Cơ sở dữ liệu cloud chưa được thiết lập xong. Dữ liệu vẫn nằm trên thiết bị.');if(/exceeded|too large|maximum allowed size|Payload too large|quota/i.test(m))return T('A file exceeds the storage limit; it is still saved on this device.','Có file vượt giới hạn cloud; file vẫn được lưu trên thiết bị.');return m.slice(0,260)}
+function setUI(){now.hidden=!signed();manage.textContent=signed()?T('My account','Tài khoản'):T('Sign in','Đăng nhập');if(dialog.open)render()}
+const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',typeof x==='string'?new TextEncoder().encode(x):x))).map(v=>v.toString(16).padStart(2,'0')).join('');
+function canonical(x){if(x===null||typeof x!=='object')return JSON.stringify(x);if(Array.isArray(x))return '['+x.map(y=>canonical(y??null)).join(',')+']';return '{'+Object.keys(x).sort().filter(k=>x[k]!==undefined).map(k=>JSON.stringify(k)+':'+canonical(x[k])).join(',')+'}'}
+const DELETED='deleted';
+async function textRecord(key,raw){if(raw===null)return null;JSON.parse(raw);return {key:'text:'+key,fp:await digest(raw),payload:{value:raw}}}
+async function fileRecord(kind,file){if(!file||!(file.blob instanceof Blob)||typeof file.id!=='string')return null;
+  const {blob,...meta}=file,contentHash=await digest(await blob.arrayBuffer()),key=kind+':'+file.id;
+  const identity=await digest(key),path=account+'/'+kind+'/'+identity+'/'+contentHash;
+  const payload={meta,contentHash,path};
+  return {key,fp:await digest(canonical(payload)),payload,blob};
+}
+async function localRecord(key){if(key.startsWith('text:')){const k=key.slice(5);return S.syncKey(k)?textRecord(k,S.read(account,k)):null}
+ const i=key.indexOf(':'),kind=key.slice(0,i),id=key.slice(i+1);if(!['course','media'].includes(kind))return null;return fileRecord(kind,await S.fileGet(kind,account,id))}
+async function collect(){const rows=new Map();for(const k of S.localKeys(account)){const r=await textRecord(k,S.read(account,k));if(r)rows.set(r.key,r)}
+ for(const kind of ['course','media'])for(const item of await S.fileList(kind,account)){const r=await fileRecord(kind,item);if(r)rows.set(r.key,r)}return rows}
+function checked(r){if(r.error)throw r.error;return r.data}
+async function cloudRows(){const map=new Map();for(let start=0;;start+=500){const page=checked(await client.from(TABLE).select('record_key,payload,fingerprint,revision').eq('user_id',account).order('record_key',{ascending:true}).range(start,start+499))||[];for(const r of page)map.set(r.record_key,r);if(page.length<500)return map}}
+function activeEditing(){const a=document.activeElement;return !!(a?.matches('input:not([type=button]),textarea,select,[contenteditable=true]')||[...document.querySelectorAll('dialog[open]')].some(d=>d!==dialog))}
+async function push(key,local,remote){
+ const fp=local?.fp||DELETED,payload=local?.payload||null;
+ if(local?.blob&&remote?.payload?.path!==payload.path){
+   const up=await client.storage.from(BUCKET).upload(payload.path,local.blob,{contentType:local.blob.type||'application/octet-stream',upsert:false});
+   if(up.error&&!/already exists|duplicate/i.test(up.error.message||'')&&String(up.error.statusCode)!=='409')throw up.error;
+ }
+ const values={user_id:account,record_key:key,payload,fingerprint:fp,revision:crypto.randomUUID(),updated_at:new Date().toISOString()};
+ const q=remote?client.from(TABLE).update(values).eq('user_id',account).eq('record_key',key).eq('revision',remote.revision):client.from(TABLE).insert(values);
+ const result=await q.select('revision');
+ if(result.error?.code==='23505'||(!result.error&&!result.data?.length))throw Error(T('Another device changed this item. Sync again.','Thiết bị khác vừa thay đổi mục này. Hãy đồng bộ lại.'));
+ checked(result);setBase(key,fp);
+}
+async function pull(key,remote,expected){
+ // Verify local content did not change while the network request was in flight.
+ const same=async()=>((await localRecord(key))?.fp||DELETED)===expected;
+ const fp=remote?.fingerprint||DELETED,payload=remote?.payload||null;
+ if(key.startsWith('text:')){const k=key.slice(5);if(!S.syncKey(k))throw Error('Invalid synced text key.');if(payload){if(typeof payload.value!=='string'||await digest(payload.value)!==fp)throw Error('Invalid cloud data.');JSON.parse(payload.value)}
+   if(!await same())return false;S.write(account,k,payload?payload.value:null);
+ }else{
+   const i=key.indexOf(':'),kind=key.slice(0,i),id=key.slice(i+1);if(!['course','media'].includes(kind))throw Error('Invalid synced file key.');
+   if(!payload){if(!await same())return false;await S.fileDelete(kind,account,id)}
+   else{const {meta,path,contentHash}=payload;
+     if(!meta||meta.id!==id||typeof path!=='string'||!path.startsWith(account+'/'+kind+'/')||typeof meta.name!=='string'||await digest(canonical(payload))!==fp)throw Error('Invalid cloud file.');
+     const blob=checked(await client.storage.from(BUCKET).download(path));if(!(blob instanceof Blob)||await digest(await blob.arrayBuffer())!==contentHash)throw Error('Cloud file integrity check failed.');
+     if(!await same())return false;await S.filePut(kind,account,{...meta,blob:new Blob([blob],{type:meta.type||blob.type||'application/octet-stream'})});
+   }
+ }
+ setBase(key,fp);return true;
+}
+function pretty(key){if(key==='text:links')return T('Teaching Aids links','Link Teaching Aids');if(key==='text:notes')return T('Calendar','Lịch');if(key.includes('dashboard'))return 'Home planner';if(key.includes('settings'))return 'Settings';if(key.includes('youtube'))return 'Music playlist';return key.replace(/^text:/,'').replace('kiera-course-v1:','Course: ').replace(/^course:/,'File: ').replace(/^media:/,'Media: ')}
+async function sync(manual=false){
+ if(working||reloadPending||!signed()||!client)return false;
+ if(!navigator.onLine){say(T('Offline · saved on this device','Ngoại tuyến · đã lưu trên thiết bị'));return false}
+ // Avoid replacing content while a form is being edited; the explicit button may override that.
+ if(!manual&&document.hidden)return false;
+ busy(true);say(T('Syncing…','Đang đồng bộ…'));let pulled=false,ok=false,deferred=false;let frozen=[];const freeze=()=>{if(frozen.length)return;frozen=[...document.querySelectorAll('main,#music-dock')].map(x=>[x,x.inert]);for(const [x] of frozen)x.inert=true};
+ try{
+  const [local,remote]=await Promise.all([collect(),cloudRows()]);
+  const keys=new Set([...local.keys(),...remote.keys(),...Object.keys(base)]);
+  conflicts=[];
+  for(const key of keys){
+   if(!signed())throw Error('Session changed.');
+   const l=local.get(key),r=remote.get(key),lf=l?.fp||DELETED,rf=r?.fingerprint||DELETED,b=baseHash(key);
+   if(lf===rf){if(b!==lf)setBase(key,lf);choices.delete(key);continue}
+   const localChanged=b===null?!!l:lf!==b,remoteChanged=b===null?!!r&&rf!==DELETED:rf!==b;
+   let direction=choices.get(key);
+   if(direction&&direction.revision!==r?.revision){choices.delete(key);direction=null}
+   if(!direction&&localChanged&&remoteChanged){conflicts.push({key,revision:r?.revision,name:l?.payload?.meta?.name||r?.payload?.meta?.name||pretty(key)});continue}
+   if(!direction)direction={side:localChanged?'local':'remote'};
+   if(direction.side==='local'){
+     // A newer local edit stays queued for the next pass instead of overwriting it.
+     if(((await localRecord(key))?.fp||DELETED)!==lf)continue;
+     await push(key,l,r);choices.delete(key);
+   }else{
+     if(!manual&&activeEditing()){deferred=true;continue}
+     freeze();if(await pull(key,r,lf)){pulled=true;choices.delete(key)}
+   }
+  }
+  ok=conflicts.length===0&&!deferred;
+  if(conflicts.length)say(T('Sync needs your choice for '+conflicts.length+' item(s). Open My account.','Có '+conflicts.length+' mục bị trùng thay đổi. Mở Tài khoản để chọn.'));
+  else if(deferred)say(T('Local changes saved; cloud updates waiting.','Đã lưu thay đổi; còn dữ liệu cloud đang chờ.'));
+  else say(T('Synced · ','Đã đồng bộ · ')+new Date().toLocaleTimeString(K.locale(),{hour:'2-digit',minute:'2-digit'}));
+ }catch(e){say(T('Not fully synced · ','Chưa đồng bộ hết · ')+errText(e))}
+ finally{if(!pulled)for(const [x,v] of frozen)x.inert=v;busy(false);if(dialog.open)render()}
+ if(pulled){
+  // The existing app keeps planner, settings and course state in memory. Reload to
+  // consume its newly synced device cache rather than silently editing stale objects.
+  reloadPending=true;say(T('Cloud updates received. Refreshing…','Đã nhận dữ liệu cloud. Đang làm mới…'));
+  if(dialog.open)dialog.close();
+  location.reload();
+ }
+ return ok;
+}
+async function importGuest(){
+ if(working||!signed())return;
+ if(!confirm(T('Copy the old data from this browser into this account? Existing cloud records will not be overwritten. Keep your original device data as a backup.','Sao chép dữ liệu cũ của trình duyệt này vào tài khoản? Dữ liệu cloud đã có sẽ không bị ghi đè; bản cũ vẫn giữ nguyên.')))return;
+ busy(true);let added=0,skipped=0;
+ try{
+  const remote=await cloudRows();
+  for(const key of S.localKeys('')){
+   const record='text:'+key;
+   if(S.read(account,key)!==null||remote.has(record)){skipped++;continue}
+   S.write(account,key,S.read('',key));added++;
+  }
+  for(const kind of ['course','media']){
+   for(const file of await S.fileList(kind,'')){
+    if(remote.has(kind+':'+file.id)||await S.fileGet(kind,account,file.id)){skipped++;continue}
+    await S.filePut(kind,account,file);added++;
+   }
+  }
+  if(added){say(T('Imported '+added+' item(s). Syncing after refresh…','Đã nhập '+added+' mục. Sẽ đồng bộ sau khi làm mới…'));S.raw.set('kiera-cloud-import-notice:'+account,String(skipped));location.reload();return}
+  say(T('No new guest data to import. Existing account data was preserved.','Không có dữ liệu cũ mới để nhập. Dữ liệu tài khoản vẫn giữ nguyên.'));
+ }catch(e){say(errText(e))}finally{busy(false);if(dialog.open)render()}
+}
+function requireClient(){if(!client)throw Error(T('Cloud connection unavailable. Reload and try again.','Chưa kết nối cloud. Tải lại trang rồi thử lại.'))}
+async function auth(email,password){
+ if(authBusy)return;authBusy=true;let result;
+ try{requireClient();say(T('Connecting…','Đang kết nối…'));
+  if(mode==='signup'){result=await client.auth.signUp({email,password,options:{emailRedirectTo:SITE}})}
+  else result=await client.auth.signInWithPassword({email,password});
+  if(result.error)throw result.error;
+  if(!result.data.session){say(T('Check your email to confirm your account, then return here and sign in.','Mở email xác nhận tài khoản, rồi quay về đây đăng nhập.'));mode='login';render();return}
+  session=result.data.session;S.activate(session.user.id);location.reload();
+ }catch(e){say(errText(e))}finally{authBusy=false;if(dialog.open)dialog.querySelectorAll('button').forEach(x=>x.disabled=false)}
+}
+async function logout(){
+ if(working)return;
+ const ok=await sync(true);if(!ok&&!confirm(T('Some changes are not synced. Sign out anyway? They will stay in this account’s cache on this device.','Một số thay đổi chưa đồng bộ. Vẫn đăng xuất? Dữ liệu sẽ được giữ trong bộ nhớ của tài khoản trên thiết bị này.')))return;
+ if(reloadPending)return;
+ try{await client.auth.signOut({scope:'local'})}catch{}
+ S.raw.remove(SESSION_KEY);S.activate('');location.reload();
+}
+async function resetPassword(){
+ const email=dialog.querySelector('input[type=email]')?.value.trim();if(!email){say(T('Enter your email first.','Nhập email trước nha.'));return}
+ try{requireClient();checked(await client.auth.resetPasswordForEmail(email,{redirectTo:SITE}));say(T('Check your email for the password reset link.','Kiểm tra email để đặt lại mật khẩu.'))}catch(e){say(errText(e))}
+}
+async function passwordChange(password){try{requireClient();checked(await client.auth.updateUser({password}));say(T('Password updated.','Đã đổi mật khẩu.'));sessionStorage.removeItem('kiera-cloud-recovery-v1');mode='login';render()}catch(e){say(errText(e))}}
+function field(text,type,autocomplete){const l=E('label','',text),i=E('input');i.type=type;i.autocomplete=autocomplete;i.required=true;if(type==='password')i.minLength=8;l.append(i);return {l,i}}
+function render(){
+ const inner=E('div','cloud-inner'),top=E('div','cloud-header');top.append(E('h2','','☁ Cloud Sync'),B('×',()=>dialog.close()));inner.append(top);
+ if(mode==='recovery'&&session){const form=E('form'),pw=field(T('New password','Mật khẩu mới'),'password','new-password'),sub=E('button','primary',T('Save password','Lưu mật khẩu'));sub.type='submit';form.append(pw.l,sub);form.onsubmit=e=>{e.preventDefault();passwordChange(pw.i.value)};inner.append(form)}
+ else if(signed()){
+  inner.append(E('strong','cloud-account-label',session.user.email||T('Signed in','Đã đăng nhập')),E('p','cloud-help',T('Your personal data stays private to this account. Changes sync when the site is open and online.','Dữ liệu cá nhân chỉ thuộc tài khoản này. Website tự đồng bộ khi đang mở và có mạng.')));
+  const actions=E('div','cloud-actions'),syncButton=B(T('Sync now','Đồng bộ ngay'),()=>sync(true),'primary'),importButton=B(T('Import old device data','Nhập dữ liệu cũ của máy'),importGuest),out=B(T('Sign out','Đăng xuất'),logout);for(const b of [syncButton,importButton,out]){b.dataset.syncAction='1';b.disabled=working}actions.append(syncButton,importButton,out);inner.append(actions);
+  inner.append(E('p','cloud-help',T('First time on MacBook? Import old device data. On other devices, sign in with the same email.','Lần đầu trên MacBook? Bấm Nhập dữ liệu cũ của máy. Trên thiết bị khác, đăng nhập cùng email.')));
+  if(conflicts.length){inner.append(E('h3','',T('Resolve simultaneous changes','Xử lý thay đổi trên hai thiết bị')));for(const c of conflicts){const box=E('div','cloud-conflict'),a=E('div','cloud-actions');box.append(E('strong','',c.name),E('p','cloud-help',T('Both this device and the cloud changed. Choose the version to keep.','Cả máy này và cloud đều thay đổi. Chọn bản muốn giữ.')));for(const [side,text] of [['local',T('Keep this device','Giữ bản trên máy')],['remote',T('Use cloud version','Giữ bản cloud')]]){const b=B(text,()=>{if(confirm(T('Replace the other version of this item?','Thay thế bản còn lại của mục này?'))){choices.set(c.key,{side,revision:c.revision});sync(true)}});b.dataset.syncAction='1';b.disabled=working;a.append(b)}box.append(a);inner.append(box)}}
+ }else{
+  inner.append(E('p','cloud-help',account?T('Sign in again to continue syncing this account.','Đăng nhập lại để tiếp tục đồng bộ tài khoản này.'):T('Create an account once, then sign in on your MacBook, iPad and iPhone.','Tạo tài khoản một lần, rồi đăng nhập trên MacBook, iPad và iPhone.')));
+  const form=E('form'),email=field('Email','email','email'),password=field(T('Password (8+ characters)','Mật khẩu (từ 8 ký tự)'),'password',mode==='signup'?'new-password':'current-password'),submit=E('button','primary',mode==='signup'?T('Create account','Tạo tài khoản'):T('Sign in','Đăng nhập'));submit.type='submit';form.append(email.l,password.l,submit);form.onsubmit=e=>{e.preventDefault();submit.disabled=true;auth(email.i.value.trim(),password.i.value)};
+  const a=E('div','cloud-actions');a.append(B(mode==='signup'?T('Already registered? Sign in','Đã có tài khoản? Đăng nhập'):T('Create account','Tạo tài khoản'),()=>{mode=mode==='signup'?'login':'signup';render()}),B(T('Forgot password?','Quên mật khẩu?'),resetPassword));if(account)a.append(B(T('Switch to guest','Dùng bản không đăng nhập'),()=>{S.raw.remove(SESSION_KEY);S.activate('');location.reload()}));inner.append(form,a);
+ }
+ inner.append(E('p','cloud-notice',last));dialog.replaceChildren(inner);
+}
+async function init(){
+ try{
+  if(!window.supabase?.createClient)throw Error(T('Cloud library could not load. Local features still work.','Không tải được kết nối cloud. Các tính năng lưu trên máy vẫn hoạt động.'));
+  client=window.supabase.createClient(URL,KEY,{auth:{storageKey:SESSION_KEY,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  client.auth.onAuthStateChange((event,s)=>{
+    session=s;
+    if(event==='PASSWORD_RECOVERY'){sessionStorage.setItem('kiera-cloud-recovery-v1','1');mode='recovery';if(s?.user?.id&&s.user.id!==account){S.activate(s.user.id);location.reload();return}setTimeout(()=>{render();if(!dialog.open)dialog.showModal()},0);return}
+    if(event==='SIGNED_OUT'){if(account){S.activate('');location.reload()}return}
+    if(s?.user?.id&&s.user.id!==account){S.activate(s.user.id);location.reload()}
+    else if(signed())setTimeout(setUI,0);
+  });
+  const result=await client.auth.getSession();if(result.error)throw result.error;session=result.data.session;
+  if(session?.user?.id&&session.user.id!==account){S.activate(session.user.id);location.reload();return}
+  setUI();
+  if(signed()){say(T('Ready to sync','Sẵn sàng đồng bộ'));if(mode==='recovery'){render();if(!dialog.open)dialog.showModal();return}await sync(true);if(S.raw.get('kiera-cloud-import-notice:'+account)!==null){S.raw.remove('kiera-cloud-import-notice:'+account)}}
+  else say(T('Device-only · sign in to sync','Chỉ lưu trên máy · đăng nhập để đồng bộ'));
+ }catch(e){say(errText(e));setUI()}
+}
+window.KieraCloud={open(){render();if(!dialog.open)dialog.showModal()},signed, sync};
+const schedule=()=>{if(signed()&&!working&&!reloadPending&&!document.hidden)sync(false)};
+let saveTimer;window.addEventListener('kiera:cloudlocalchange',()=>{clearTimeout(saveTimer);saveTimer=setTimeout(schedule,1400)});setInterval(schedule,25000);window.addEventListener('online',schedule);window.addEventListener('focus',schedule);document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule()});
+document.addEventListener('kiera:preferences',()=>{label.textContent='☁ Cloud Sync';now.textContent=T('Sync now','Đồng bộ ngay');setUI()});
+init();
 })();
 
 </script>
