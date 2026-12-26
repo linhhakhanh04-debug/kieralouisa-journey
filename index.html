@@ -204,7 +204,7 @@ main:has(.layout[data-view="home"]){max-width:1360px;width:100%}
 .dashboard .dash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;align-items:stretch}
 .dashboard .dash-card{--surface:#fff7fa;--accent:#ba507c;--stroke:#efbbd0;--field:rgba(255,255,255,.78);--shade:#f9e2ec;position:relative;min-width:0;border:1.5px solid var(--stroke);border-radius:17px;background:var(--surface);padding:15px;box-shadow:0 3px 0 rgba(183,105,140,.07);color:var(--ink);display:flex;flex-direction:column}
 .dashboard .dash-card.notes-card{--surface:#fff9ed;--accent:#a37b42;--stroke:#ecd8ad;--shade:#f5e8c9}
-.dashboard .dash-card.schedule-card{--surface:#f6efff;--accent:#9470b6;--stroke:#dfc9f2;--shade:#eadbf8}
+.dashboard .dash-card.focus-card{--surface:#f6efff;--accent:#9470b6;--stroke:#dfc9f2;--shade:#eadbf8}
 .dashboard .dash-card.countdown-card{--surface:#fff0f5;--accent:#b64673;--stroke:#efbdd2;--shade:#f9dce8}
 .dashboard .dash-head{display:flex;justify-content:space-between;gap:8px;align-items:flex-start;min-width:0;margin-bottom:12px}
 .dashboard .dash-head h2{font-size:1.23rem;line-height:1.2;margin:0;color:var(--accent);font-weight:700}
@@ -256,12 +256,30 @@ main:has(.layout[data-view="home"]){max-width:1360px;width:100%}
 @media(prefers-reduced-motion:reduce){.dashboard .task-progress span{transition:none}}
 :root[data-theme="dark"] .dashboard .dash-card{--surface:#402631;--accent:#ffc4df;--stroke:#845069;--field:#51313e;--shade:#63394d}
 :root[data-theme="dark"] .dashboard .notes-card{--surface:#413626;--accent:#ffdc9a;--stroke:#816e50;--field:#4c402e;--shade:#615039}
-:root[data-theme="dark"] .dashboard .schedule-card{--surface:#372944;--accent:#e3caff;--stroke:#71558b;--field:#453352;--shade:#57406b}
+:root[data-theme="dark"] .dashboard .focus-card{--surface:#372944;--accent:#e3caff;--stroke:#71558b;--field:#453352;--shade:#57406b}
 @media(prefers-color-scheme:dark){
 :root:not([data-theme="light"]) .dashboard .dash-card{--surface:#402631;--accent:#ffc4df;--stroke:#845069;--field:#51313e;--shade:#63394d}
 :root:not([data-theme="light"]) .dashboard .notes-card{--surface:#413626;--accent:#ffdc9a;--stroke:#816e50;--field:#4c402e;--shade:#615039}
-:root:not([data-theme="light"]) .dashboard .schedule-card{--surface:#372944;--accent:#e3caff;--stroke:#71558b;--field:#453352;--shade:#57406b}
+:root:not([data-theme="light"]) .dashboard .focus-card{--surface:#372944;--accent:#e3caff;--stroke:#71558b;--field:#453352;--shade:#57406b}
 }
+
+/* Focus Timer keeps the lavender card from the former teaching schedule. */
+.dashboard .focus-card .dash-head{margin-bottom:10px}
+.dashboard .focus-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.dashboard .focus-modes button{padding:6px 3px;font-size:.72rem;white-space:normal}
+.dashboard .focus-modes button[aria-pressed="true"]{background:var(--shade);color:var(--accent);border-color:var(--accent)}
+.dashboard .focus-modes button:disabled,.dashboard .focus-duration input:disabled{opacity:.6;cursor:default!important}
+.dashboard .focus-middle{display:grid;place-items:center;gap:8px;margin:13px 0 10px}
+.dashboard .focus-ring{--progress:0deg;width:min(178px,100%);aspect-ratio:1;display:grid;place-items:center;padding:8px;border-radius:50%;background:conic-gradient(var(--accent) var(--progress),var(--shade) 0deg);box-shadow:0 0 0 1px var(--stroke)}
+.dashboard .focus-ring-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%;height:100%;min-width:0;background:var(--surface);border-radius:50%;border:1px solid var(--stroke)}
+.dashboard .focus-display{font:700 clamp(2rem,4vw,2.6rem)/1 system-ui,sans-serif;letter-spacing:-.055em;color:var(--accent);font-variant-numeric:tabular-nums}
+.dashboard .focus-phase{font:500 .71rem/1.2 system-ui,sans-serif;color:var(--ink);opacity:.75}
+.dashboard .focus-duration{display:flex;align-items:center;justify-content:center;gap:7px;color:var(--ink);font:500 .75rem/1.3 system-ui,sans-serif}
+.dashboard .focus-duration input{width:68px;max-width:68px;padding:5px 7px;text-align:center}
+.dashboard .focus-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;margin-top:10px}
+.dashboard .focus-actions .focus-start{color:var(--ink);background:var(--shade);font-weight:700}
+.dashboard .focus-state{min-height:1.25em;text-align:center;color:var(--accent);font:500 .76rem/1.4 system-ui,sans-serif;margin:0}
+.dashboard .focus-state.is-finished{font-weight:700}
 
 </style>
 </head>
@@ -658,18 +676,94 @@ side.replaceChildren(items[0],items[1],subs,items[2]);go("home")})();
   const notesCard=card("Quick Notes","Ideas, reminders and little thoughts","✎","notes-card");
   const notes=el("textarea");notes.className="notes-input";notes.rows=6;notes.value=planner.note;notes.setAttribute("aria-label","Quick notes");notes.placeholder="Write your notes here…";notes.oninput=()=>{planner.note=notes.value;save()};notesCard.root.append(notes);
 
-  const scheduleCard=card("My Teaching Schedule","Weekly timetable","▦","schedule-card");
-  const scheduleList=el("div");scheduleList.className="schedule-list";scheduleCard.root.append(scheduleList);
-  function updateScheduleDay(){
-    const today=(new Date().getDay()+6)%7;
-    [...scheduleList.children].forEach((r,i)=>{r.classList.toggle("is-today",i===today);const label=r.querySelector(".schedule-day small");label.hidden=i!==today;if(i===today)r.setAttribute("aria-current","date");else r.removeAttribute("aria-current")})
-  }
-  days.forEach((day,i)=>{
-    const r=el("div");r.className="schedule-row";const label=el("div",day.slice(0,3));label.className="schedule-day";label.append(el("small","Today"));
-    const a=el("textarea");a.rows=1;a.setAttribute("aria-label",day+" teaching schedule");a.placeholder="Time · Class";a.value=typeof planner.schedule[day]==="string"?planner.schedule[day]:"";
-    const grow=()=>{if(!CSS.supports("field-sizing","content")){a.style.height="auto";if(a.scrollHeight)a.style.height=(a.scrollHeight+2)+"px"}};
-    a.oninput=()=>{planner.schedule[day]=a.value;save();grow()};requestAnimationFrame(grow);r.append(label,a);scheduleList.append(r)
+  const focusCard=card("Focus Timer","Pomodoro · time for studying","◷","focus-card");
+  const timerKey="kiera-focus-timer-v1",defaults={focus:25,short:5,long:15},modeLabels={focus:"Focus",short:"Short break",long:"Long break"};
+  const full=(mode,minutes)=>minutes[mode]*60000;
+  const cleanMinutes=value=>Math.min(180,Math.max(1,Math.round(Number(value)||1)));
+  let timerState={mode:"focus",minutes:{...defaults},remaining:1500000,endAt:null,finished:false};
+  try{
+    const raw=localStorage.getItem(timerKey);
+    if(raw){
+      const saved=JSON.parse(raw);
+      if(saved&&Object.hasOwn(defaults,saved.mode)){
+        const minutes={...defaults};for(const m of Object.keys(defaults))if(Number.isFinite(Number(saved.minutes?.[m]))&&Number(saved.minutes[m])>=1)minutes[m]=cleanMinutes(saved.minutes[m]);
+        const initial=full(saved.mode,minutes);
+        timerState={mode:saved.mode,minutes,remaining:Number.isFinite(saved.remaining)?Math.min(initial,Math.max(0,saved.remaining)):initial,
+          endAt:Number.isFinite(saved.endAt)&&saved.endAt>0?saved.endAt:null,finished:!!saved.finished};
+      }
+    }
+  }catch(e){}
+  const modes=el("div");modes.className="focus-modes";modes.setAttribute("role","group");modes.setAttribute("aria-label","Timer mode");
+  const middle=el("div");middle.className="focus-middle";
+  const ring=el("div");ring.className="focus-ring";
+  const inner=el("div");inner.className="focus-ring-inner";
+  const display=el("div");display.className="focus-display";display.setAttribute("role","timer");display.setAttribute("aria-label","Time remaining");
+  const phase=el("div");phase.className="focus-phase";inner.append(display,phase);ring.append(inner);
+  const durationLabel=el("label","Duration (min)");durationLabel.className="focus-duration";
+  const duration=el("input");duration.type="number";duration.min=1;duration.max=180;duration.step=1;duration.inputMode="numeric";duration.setAttribute("aria-label","Timer duration in minutes");durationLabel.append(duration);
+  const actions=el("div");actions.className="focus-actions";
+  const startBtn=el("button","Start",toggleTimer);startBtn.className="focus-start";
+  const resetBtn=el("button","Reset",resetTimer);resetBtn.title="Reset the current timer";
+  actions.append(startBtn,resetBtn);
+  const timerStatus=el("p","Ready to begin");timerStatus.className="focus-state";timerStatus.setAttribute("role","status");
+  middle.append(ring,durationLabel,timerStatus);focusCard.root.append(modes,middle,actions);
+  const modeButtons=Object.entries(modeLabels).map(([mode,label])=>{
+    const button=el("button",label,()=>setMode(mode));button.dataset.mode=mode;button.setAttribute("aria-label",label+" mode");modes.append(button);return button;
   });
+  function saveFocus(){
+    try{localStorage.setItem(timerKey,JSON.stringify(timerState))}
+    catch(e){status.textContent="Could not save timer settings. Check browser storage."}
+  }
+  function timeLeft(){
+    return timerState.endAt!==null?Math.max(0,timerState.endAt-Date.now()):Math.max(0,timerState.remaining);
+  }
+  function setMode(mode){
+    if(timerState.endAt!==null||timerState.mode===mode)return;
+    timerState.mode=mode;timerState.remaining=full(mode,timerState.minutes);timerState.finished=false;
+    duration.value=String(timerState.minutes[mode]);saveFocus();renderFocus();
+  }
+  function resetTimer(){
+    timerState.endAt=null;timerState.remaining=full(timerState.mode,timerState.minutes);timerState.finished=false;
+    duration.value=String(timerState.minutes[timerState.mode]);saveFocus();renderFocus();
+  }
+  function toggleTimer(){
+    if(timerState.endAt!==null){
+      timerState.remaining=timeLeft();timerState.endAt=null;
+      if(timerState.remaining===0)timerState.finished=true;
+    }else{
+      if(timerState.remaining<=0)timerState.remaining=full(timerState.mode,timerState.minutes);
+      timerState.finished=false;timerState.endAt=Date.now()+timerState.remaining;
+    }
+    saveFocus();renderFocus();
+  }
+  duration.value=String(timerState.minutes[timerState.mode]);
+  duration.onchange=()=>{
+    if(timerState.endAt!==null)return;
+    if(!duration.value||!duration.checkValidity()){duration.value=String(timerState.minutes[timerState.mode]);return}
+    timerState.minutes[timerState.mode]=cleanMinutes(duration.value);resetTimer();
+  };
+  function renderFocus(){
+    const left=timeLeft(),maximum=full(timerState.mode,timerState.minutes);
+    if(timerState.endAt!==null&&left<=0){
+      timerState.endAt=null;timerState.remaining=0;timerState.finished=true;saveFocus();
+    }
+    const seconds=Math.ceil(left/1000),minutes=Math.floor(seconds/60);
+    const clock=String(minutes).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+    if(display.textContent!==clock)display.textContent=clock;
+    const progress=Math.min(1,Math.max(0,1-left/maximum));
+    ring.style.setProperty("--progress",(progress*360)+"deg");
+    const running=timerState.endAt!==null,paused=!running&&!timerState.finished&&left<maximum&&left>0;
+    phase.textContent=modeLabels[timerState.mode];
+    startBtn.textContent=running?"Pause":timerState.finished?"Start again":paused?"Resume":"Start";
+    modeButtons.forEach(b=>{b.setAttribute("aria-pressed",String(b.dataset.mode===timerState.mode));b.disabled=running});
+    duration.disabled=running;
+    const msg=timerState.finished?"Session complete! ♡":running?(timerState.mode==="focus"?"Stay focused, you got this!":"Take a little break ♡"):paused?"Paused":"Ready to begin";
+    if(timerStatus.textContent!==msg)timerStatus.textContent=msg;
+    timerStatus.classList.toggle("is-finished",timerState.finished);
+  }
+  renderFocus();
+  setInterval(renderFocus,250);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)renderFocus()});
   const countdownCard=card("Countdown","Days until your important dates","✧","countdown-card");
   const eventList=el("div");eventList.className="countdown-list";const eventForm=el("form");eventForm.className="event-form";
   const eventName=field("text","New event name","Event name"),eventDate=field("date","New event date","");eventName.required=eventDate.required=true;
@@ -695,9 +789,9 @@ side.replaceChildren(items[0],items[1],subs,items[2]);go("home")})();
   }
   eventForm.onsubmit=e=>{e.preventDefault();const name=eventName.value.trim(),date=eventDate.value;if(!name||!Number.isFinite(dayNumber(date)))return;
     planner.events.push({id:id(),name,date});eventName.value=eventDate.value="";save();renderEvents();eventName.focus()};
-  host.append(dashboard);renderTasks();updateScheduleDay();renderEvents();
+  host.append(dashboard);renderTasks();renderEvents();
   setInterval(()=>{
-    const today=stamp();if(today===activeDay)return;activeDay=today;newTask.value="";renderTasks();updateScheduleDay();
+    const today=stamp();if(today===activeDay)return;activeDay=today;newTask.value="";renderTasks();
     for(const r of eventList.querySelectorAll(".event-row")){const event=planner.events.find(e=>e.id===r.dataset.eventId);if(event)countLabel(r.querySelector(".event-number"),event)}
   },1000);
 })();
