@@ -281,6 +281,48 @@ main:has(.layout[data-view="home"]){max-width:1360px;width:100%}
 .dashboard .focus-state{min-height:1.25em;text-align:center;color:var(--accent);font:500 .76rem/1.4 system-ui,sans-serif;margin:0}
 .dashboard .focus-state.is-finished{font-weight:700}
 
+/* A slim, responsive music dock around the official, visible YouTube player. */
+body{padding-bottom:var(--music-dock-height,66px)}
+#music-dock{position:fixed;z-index:50;left:0;right:0;bottom:0;padding:7px 10px max(7px,env(safe-area-inset-bottom));background:rgba(255,235,244,.97);border-top:2px solid #efb4cd;box-shadow:0 -3px 14px rgba(122,42,77,.09);font:500 .82rem/1.35 system-ui,sans-serif;color:#62334b}
+#music-dock .music-bar{max-width:1640px;margin:auto;display:flex;align-items:center;gap:7px;min-width:0}
+#music-dock .music-brand{font:700 1.02rem/1.2 Charm,system-ui,sans-serif;white-space:nowrap;color:#a83f70;display:flex;align-items:center;gap:4px}
+#music-dock .music-transport{display:flex;align-items:center;gap:4px;flex-shrink:0}
+#music-dock button,#music-dock select,#music-dock input:not([type=range]){font:500 .80rem/1.2 system-ui,sans-serif;color:inherit;border:1px solid #edbfd3;border-radius:8px;background:#fffafb;padding:7px 8px;min-height:34px;box-sizing:border-box}
+#music-dock button{cursor:pointer!important;white-space:nowrap}
+#music-dock button:disabled{opacity:.38;cursor:default!important}
+#music-dock button:focus-visible,#music-dock select:focus-visible,#music-dock input:focus-visible{outline:2px solid #ab4c77;outline-offset:1px}
+#music-dock .music-play{background:#f3b9d0;font-weight:700;min-width:36px}
+#music-dock .music-skip{min-width:30px;padding:5px}
+#music-dock .music-playlist{flex:0 1 205px;min-width:100px;max-width:205px;cursor:pointer!important;text-overflow:ellipsis}
+#music-dock .music-add{display:flex;gap:5px;min-width:0;flex:1 1 360px;margin:0}
+#music-dock .music-url{flex:1 1 150px;min-width:90px;width:100%;cursor:text!important}
+#music-dock .music-name{flex:0 1 125px;min-width:72px;width:100%;cursor:text!important}
+#music-dock .music-add button{background:#f7d1e1;font-weight:700}
+#music-dock .music-volume{display:flex;align-items:center;gap:4px;flex:0 0 92px;font-size:.84rem}
+#music-dock .music-volume input{width:76px;min-width:0;padding:0;margin:0;accent-color:#cd6496;cursor:pointer!important}
+#music-dock .music-video{min-width:55px}
+#music-dock .music-video[aria-expanded="true"]{background:#f7d1e1}
+#music-dock .music-remove{font-size:1rem;padding:5px 8px}
+#music-dock .music-message{font:400 .73rem/1.35 system-ui,sans-serif;min-height:0;margin:3px auto 0;max-width:1640px;color:#87375c;text-align:right}
+#music-dock .music-message:empty{display:none}
+#music-panel{position:fixed;right:12px;bottom:calc(var(--music-dock-height,66px) + 10px);z-index:51;width:min(510px,calc(100vw - 24px));padding:12px;border:2px solid #efb4cd;border-radius:16px;background:#fff7fb;color:#62334b;box-shadow:0 10px 30px rgba(101,30,66,.18);font:500 .82rem/1.4 system-ui,sans-serif;max-height:calc(100dvh - var(--music-dock-height,66px) - 20px);overflow:auto}
+#music-panel[hidden]{display:none!important}
+#music-panel .music-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px}
+#music-panel .music-panel-name{min-width:0;overflow-wrap:anywhere;font:700 1.05rem/1.2 Charm,system-ui,sans-serif;color:#a83f70}
+#music-panel button,#music-panel a{font:500 .8rem system-ui,sans-serif;color:#783555;border:1px solid #edbfd3;background:#fff;border-radius:8px;padding:6px 9px;text-decoration:none;cursor:pointer!important;white-space:nowrap}
+#music-panel .music-frame{width:100%;min-width:200px;min-height:200px;aspect-ratio:16/9;background:#231820;border-radius:8px;display:grid;place-items:center;overflow:hidden}
+#music-panel .music-frame iframe{display:block;max-width:100%;width:100%;height:100%;min-width:200px;min-height:200px;border:0;aspect-ratio:16/9}
+#music-panel .music-panel-foot{display:flex;align-items:center;gap:7px;justify-content:space-between;margin-top:9px;flex-wrap:wrap}
+#music-panel .music-panel-status{font:400 .75rem/1.4 system-ui,sans-serif;color:#87516a;flex:1 1 170px;min-width:0;overflow-wrap:anywhere}
+#music-panel .music-empty{background:#fff3f9;color:#87516a;padding:16px;min-height:100px;aspect-ratio:auto;text-align:center}
+@media(max-width:1100px){#music-dock .music-brand{display:none}#music-dock .music-name{flex-basis:105px}}
+@media(max-width:760px){#music-dock .music-bar{flex-wrap:wrap;gap:5px}#music-dock .music-transport{order:0}#music-dock .music-playlist{order:1;flex:1 1 100px;max-width:none}#music-dock .music-volume{order:2;flex:0 0 75px}#music-dock .music-volume input{width:58px}#music-dock .music-video{order:3}#music-dock .music-remove{order:4}#music-dock .music-add{order:5;flex:1 0 100%}#music-dock .music-name{flex:0 1 100px}#music-dock .music-message{text-align:left}#music-panel{right:8px;width:min(510px,calc(100vw - 16px));padding:9px}}
+@media(max-width:370px){#music-dock{padding:6px}#music-dock .music-volume{flex-basis:60px}#music-dock .music-volume input{width:47px}#music-dock .music-video{min-width:40px;padding:6px}#music-dock .music-skip{min-width:26px}#music-dock .music-play{min-width:31px}}
+:root[data-theme="dark"] :is(#music-dock,#music-panel){background:#41212f;color:#ffe3ee;border-color:#7a3b58}
+:root[data-theme="dark"] :is(#music-dock,#music-panel) :is(button,select,input:not([type=range]),a){background:#553044;color:#ffe3ee;border-color:#8d5070}
+:root[data-theme="dark"] #music-dock .music-play{background:#7b3c60}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(#music-dock,#music-panel){background:#41212f;color:#ffe3ee;border-color:#7a3b58}:root:not([data-theme="light"]) :is(#music-dock,#music-panel) :is(button,select,input:not([type=range]),a){background:#553044;color:#ffe3ee;border-color:#8d5070}:root:not([data-theme="light"]) #music-dock .music-play{background:#7b3c60}}
+
 </style>
 </head>
 <body>
@@ -794,6 +836,210 @@ side.replaceChildren(items[0],items[1],subs,items[2]);go("home")})();
     const today=stamp();if(today===activeDay)return;activeDay=today;newTask.value="";renderTasks();
     for(const r of eventList.querySelectorAll(".event-row")){const event=planner.events.find(e=>e.id===r.dataset.eventId);if(event)countLabel(r.querySelector(".event-number"),event)}
   },1000);
+})();
+
+// User-supplied YouTube links only; no tracks are bundled or fetched until requested.
+(()=>{
+  const keyName="kiera-youtube-dock-v1",validId=/^[a-zA-Z0-9_-]{11}$/;
+  let library=[],selected=0,volume=70;
+  try{
+    const saved=JSON.parse(localStorage.getItem(keyName)||"null");
+    if(saved){
+      library=Array.isArray(saved.tracks)?saved.tracks.filter(x=>x&&validId.test(x.videoId)).map(x=>({videoId:x.videoId,name:typeof x.name==="string"?x.name.slice(0,100):"YouTube video"})):[];
+      selected=Math.min(Math.max(0,Math.trunc(Number(saved.selected)||0)),Math.max(0,library.length-1));
+      volume=Number.isFinite(saved.volume)?Math.max(0,Math.min(100,saved.volume)):70;
+    }
+  }catch(e){}
+  const dock=el("section");dock.id="music-dock";dock.setAttribute("aria-label","Music player");
+  const bar=el("div");bar.className="music-bar";
+  const brand=el("span","♫ Music");brand.className="music-brand";
+  const transport=el("div");transport.className="music-transport";
+  function control(text,label,fn,cls){const b=el("button",text,fn);b.className=cls||"";b.setAttribute("aria-label",label);b.title=label;return b}
+  const previous=control("⏮","Previous track",()=>moveTrack(-1),"music-skip");
+  const play=control("▶","Play selected track",togglePlay,"music-play");
+  const next=control("⏭","Next track",()=>moveTrack(1),"music-skip");
+  transport.append(previous,play,next);
+  const select=el("select");select.className="music-playlist";select.setAttribute("aria-label","Music playlist");select.title="Saved YouTube links";
+  select.onchange=()=>chooseTrack(Number(select.value),false);
+  const form=el("form");form.className="music-add";
+  const link=el("input");link.type="url";link.required=true;link.className="music-url";link.placeholder="Paste YouTube link…";link.setAttribute("aria-label","YouTube video link");
+  const title=el("input");title.type="text";title.maxLength=100;title.className="music-name";title.placeholder="Name (optional)";title.setAttribute("aria-label","Track name");
+  const add=el("button","+ Add");add.type="submit";add.setAttribute("aria-label","Add YouTube link");form.append(link,title,add);
+  const volLabel=el("label","🔊");volLabel.className="music-volume";volLabel.title="Volume";
+  const volInput=el("input");volInput.type="range";volInput.min="0";volInput.max="100";volInput.step="1";volInput.value=String(volume);volInput.setAttribute("aria-label","Music volume");
+  volInput.oninput=()=>{volume=Number(volInput.value);if(playerReady)try{player.setVolume(volume)}catch(e){}save()};volLabel.append(volInput);
+  const videoBtn=control("Video","Open YouTube player",()=>panel.hidden?openPanel(false):closePanel(),"music-video");videoBtn.setAttribute("aria-expanded","false");videoBtn.setAttribute("aria-controls","music-panel");
+  const remove=control("×","Remove selected track",removeTrack,"music-remove");
+  const message=el("div");message.className="music-message";message.setAttribute("role","status");
+  bar.append(brand,transport,select,form,volLabel,videoBtn,remove);dock.append(bar,message);
+  const panel=el("section");panel.id="music-panel";panel.hidden=true;panel.setAttribute("aria-label","YouTube video player");
+  const panelHead=el("div");panelHead.className="music-panel-head";const panelName=el("div","YouTube");panelName.className="music-panel-name";
+  const close=control("Close · pause","Close and pause YouTube player",closePanel);panelHead.append(panelName,close);
+  const frameHolder=el("div");frameHolder.className="music-frame";
+  const panelFoot=el("div");panelFoot.className="music-panel-foot";
+  const panelStatus=el("span");panelStatus.className="music-panel-status";panelStatus.setAttribute("role","status");
+  const outside=el("a","Open on YouTube ↗");outside.target="_blank";outside.rel="noopener";outside.hidden=true;
+  panelFoot.append(panelStatus,outside);panel.append(panelHead,frameHolder,panelFoot);document.body.append(dock,panel);
+  let player=null,playerReady=false,frame=null,loadedId="",isPlaying=false,requestedPlay=false,apiPromise=null,version=0;
+  function watchURL(id){return "https://www.youtube.com/watch?v="+id}
+  function parseLink(value){
+    let u;try{u=new URL(value.trim())}catch(e){return null}
+    if(u.protocol!=="https:"&&u.protocol!=="http:")return null;
+    const host=u.hostname.toLowerCase().replace(/^www\./,"");let videoId="";
+    if(host==="youtu.be") videoId=u.pathname.split("/").filter(Boolean)[0]||"";
+    else if(["youtube.com","m.youtube.com","music.youtube.com","youtube-nocookie.com"].includes(host)){
+      if(u.pathname==="/watch")videoId=u.searchParams.get("v")||"";
+      else{const match=u.pathname.match(/^\/(?:shorts|live|embed)\/([^/?#]+)/);if(match)videoId=match[1]}
+    }
+    return validId.test(videoId)?videoId:null;
+  }
+  function save(){
+    try{localStorage.setItem(keyName,JSON.stringify({tracks:library,selected,volume}))}
+    catch(e){message.textContent="Could not save this playlist on this device."}
+  }
+  function current(){return library[selected]||null}
+  function refreshDock(){
+    select.replaceChildren();
+    if(!library.length){const opt=el("option","No saved tracks");opt.value="";select.append(opt)}
+    library.forEach((t,i)=>{const opt=el("option",t.name);opt.value=String(i);select.append(opt)});
+    select.value=library.length?String(selected):"";select.disabled=!library.length;
+    previous.disabled=next.disabled=library.length<2;
+    play.disabled=remove.disabled=!library.length;
+    videoBtn.disabled=!library.length;
+    updatePlay();
+  }
+  function updatePlay(){
+    const active=isPlaying||requestedPlay;play.textContent=active?"Ⅱ":"▶";play.setAttribute("aria-label",active?"Pause music":"Play selected track");
+    play.title=active?"Pause music":"Play selected track";play.setAttribute("aria-pressed",String(active));
+  }
+  function setMessage(text){message.textContent=text||""}
+  function setPanelTrack(){
+    const t=current();panelName.textContent=t?t.name:"YouTube";
+    if(t){outside.href=watchURL(t.videoId);outside.hidden=false}else{outside.removeAttribute("href");outside.hidden=true}
+  }
+  function showPanel(){panel.hidden=false;videoBtn.setAttribute("aria-expanded","true");videoBtn.setAttribute("aria-label","Close and pause YouTube player");videoBtn.title="Close and pause YouTube player";setPanelTrack()}
+  function closePanel(){
+    requestedPlay=false;isPlaying=false;
+    if(playerReady)try{player.pauseVideo()}catch(e){}
+    // Destroy the visible embed when closed; never keep an audio-only hidden player.
+    destroyPlayer();panel.hidden=true;videoBtn.setAttribute("aria-expanded","false");videoBtn.setAttribute("aria-label","Open YouTube player");videoBtn.title="Open YouTube player";updatePlay()
+  }
+  function destroyPlayer(){
+    version++;playerReady=false;loadedId="";isPlaying=false;
+    if(player)try{player.destroy()}catch(e){}
+    player=null;frame=null;frameHolder.replaceChildren();frameHolder.classList.remove("music-empty")
+  }
+  function loadAPI(){
+    if(window.YT&&typeof YT.Player==="function")return Promise.resolve();
+    if(apiPromise)return apiPromise;
+    apiPromise=new Promise((resolve,reject)=>{
+      const existing=window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady=()=>{if(typeof existing==="function")try{existing()}catch(e){}resolve()};
+      const s=el("script");s.src="https://www.youtube.com/iframe_api";s.async=true;
+      let timeout=setTimeout(()=>reject(new Error("YouTube API timeout")),12000);
+      s.onerror=()=>{clearTimeout(timeout);reject(new Error("YouTube API unavailable"))};
+      document.head.append(s);
+    }).catch(e=>{apiPromise=null;throw e});
+    return apiPromise;
+  }
+  function errorMessage(code){
+    if(code===101||code===150)return "This video does not allow embedded playback. Open it on YouTube.";
+    if(code===100)return "This video is unavailable. Try another link.";
+    return "YouTube could not play this video here. Open it on YouTube or try another link."
+  }
+  function shouldPlay(){return !panel.hidden&&!document.hidden}
+  function startCurrent(autoplay){
+    const t=current();if(!t)return;
+    showPanel();requestedPlay=!!autoplay;updatePlay();
+    if(playerReady&&player){
+      try{
+        if(loadedId!==t.videoId){
+          loadedId=t.videoId;isPlaying=false;
+          if(autoplay&&shouldPlay())player.loadVideoById(t.videoId);else{requestedPlay=false;player.cueVideoById(t.videoId)}
+        }else if(autoplay&&shouldPlay())player.playVideo();
+        else{requestedPlay=false;player.pauseVideo()}
+        panelStatus.textContent=autoplay?"Use the YouTube play button if playback is blocked.":"Ready to play.";
+        updatePlay();return;
+      }catch(e){destroyPlayer()}
+    }
+    destroyPlayer();requestedPlay=!!autoplay;const mine=version;
+    frame=el("iframe");frame.title="YouTube video player";frame.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";frame.allowFullscreen=true;frame.referrerPolicy="strict-origin-when-cross-origin";
+    const params=new URLSearchParams({enablejsapi:"1",playsinline:"1",rel:"0",autoplay:"0"});
+    if(location.protocol==="https:"||location.protocol==="http:")params.set("origin",location.origin);
+    frame.src="https://www.youtube-nocookie.com/embed/"+t.videoId+"?"+params.toString();
+    frameHolder.append(frame);loadedId=t.videoId;panelStatus.textContent="Loading the YouTube player…";
+    const thisFrame=frame;
+    loadAPI().then(()=>{
+      if(mine!==version||frame!==thisFrame||panel.hidden)return;
+      player=new YT.Player(thisFrame,{
+        events:{
+          onReady:e=>{
+            if(mine!==version)return;playerReady=true;player=e.target;try{player.setVolume(volume)}catch(x){}
+            panelStatus.textContent="Ready to play.";
+            if(requestedPlay&&shouldPlay()){try{player.playVideo();panelStatus.textContent="Press Play in the video if needed."}catch(x){requestedPlay=false;updatePlay()}}
+            else{requestedPlay=false;updatePlay()}
+          },
+          onStateChange:e=>{
+            if(mine!==version)return;
+            const s=e.data;
+            if(s===YT.PlayerState.PLAYING&&!shouldPlay()){try{e.target.pauseVideo()}catch(x){}requestedPlay=false;isPlaying=false;updatePlay();return}
+            isPlaying=s===YT.PlayerState.PLAYING||s===YT.PlayerState.BUFFERING;
+            requestedPlay=false;updatePlay();
+            if(s===YT.PlayerState.PLAYING)panelStatus.textContent="Playing on YouTube.";
+            else if(s===YT.PlayerState.PAUSED)panelStatus.textContent="Paused.";
+            else if(s===YT.PlayerState.ENDED){
+              panelStatus.textContent="Track finished.";
+              if(shouldPlay()&&selected<library.length-1)chooseTrack(selected+1,true)
+            }
+          },
+          onError:e=>{if(mine!==version)return;requestedPlay=false;isPlaying=false;updatePlay();panelStatus.textContent=errorMessage(e.data)},
+          onAutoplayBlocked:()=>{if(mine!==version)return;requestedPlay=false;isPlaying=false;updatePlay();panelStatus.textContent="Click Play inside the video to start."}
+        }
+      })
+    }).catch(()=>{
+      if(mine!==version)return;requestedPlay=false;isPlaying=false;updatePlay();panelStatus.textContent="Use the controls inside the video, or open it on YouTube."
+    });
+  }
+  function openPanel(autoplay){if(current())startCurrent(autoplay)}
+  function togglePlay(){
+    if(!current())return;
+    if(isPlaying||requestedPlay){
+      requestedPlay=false;isPlaying=false;
+      if(playerReady)try{player.pauseVideo()}catch(e){}
+      else if(!panel.hidden)closePanel();
+      panelStatus.textContent="Paused.";updatePlay();return
+    }
+    openPanel(true)
+  }
+  function chooseTrack(index,autoplay){
+    if(!library.length)return;
+    if(!Number.isInteger(index)||index<0||index>=library.length)return;
+    selected=index;save();refreshDock();
+    if(!panel.hidden){startCurrent(autoplay)}else if(autoplay){openPanel(true)}
+  }
+  function moveTrack(delta){
+    if(library.length<2)return;const keepPlaying=isPlaying||requestedPlay;
+    chooseTrack((selected+delta+library.length)%library.length,keepPlaying)
+  }
+  function removeTrack(){
+    if(!current())return;
+    const removed=library[selected];closePanel();library.splice(selected,1);selected=Math.max(0,Math.min(selected,library.length-1));save();refreshDock();
+    setMessage("Removed "+removed.name+".")
+  }
+  form.onsubmit=e=>{
+    e.preventDefault();const videoId=parseLink(link.value);
+    if(!videoId){setMessage("Paste a valid YouTube video link (watch, youtu.be, Shorts or live).");return}
+    const existing=library.findIndex(t=>t.videoId===videoId);
+    if(existing!==-1){if(title.value.trim())library[existing].name=title.value.trim();chooseTrack(existing,false);setMessage("This video is already in your playlist.")}
+    else{const name=title.value.trim()||"YouTube · "+(library.length+1);library.push({videoId,name});chooseTrack(library.length-1,false);setMessage("Added "+name+".")}
+    link.value="";title.value="";save();refreshDock()
+  };
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){requestedPlay=false;isPlaying=false;if(playerReady)try{player.pauseVideo()}catch(e){}else if(!panel.hidden)closePanel();updatePlay()}
+  });
+  const size=()=>document.documentElement.style.setProperty("--music-dock-height",Math.ceil(dock.getBoundingClientRect().height)+"px");
+  if(typeof ResizeObserver==="function")new ResizeObserver(size).observe(dock);window.addEventListener("resize",size);size();
+  refreshDock();
 })();
 </script>
 </body>
